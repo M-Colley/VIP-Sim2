@@ -25,6 +25,26 @@ command -v zip >/dev/null                  || { echo "zip is not installed"; exi
 VERSION=$(grep -E "^  bundleVersion:" "$ROOT/windows/ProjectSettings/ProjectSettings.asset" | awk '{print $2}')
 echo "packaging VIP-Sim $VERSION"
 
+# A player whose scenes lost their script bindings starts, logs "The referenced script on
+# this Behaviour is missing!" for each lost component, and simulates or captures nothing.
+# The build still reports success. Unity built such players from a project opened through
+# its 8.3 short path (C:\Users\LOCALA~1\...): no script was bound. Opened through its full
+# path again, the Library kept the scripts that had not changed unbound, uWindowCapture's
+# among them, so the player captured no window. Each lost script is a MonoScript record
+# missing from globalgamemanagers.assets. A working player holds over a hundred from
+# Assembly-CSharp and, on Windows and Linux, twelve from uWindowCapture.Runtime.
+check_scripts() {
+    local n
+    n=$(grep -a -o "Assembly-CSharp" "$1/globalgamemanagers.assets" | wc -l)
+    [ "$n" -ge 50 ] || { echo "$1: $n script records, the scenes lost their scripts"; exit 1; }
+    if [ -n "${2:-}" ]; then
+        n=$(grep -a -o "$2" "$1/globalgamemanagers.assets" | wc -l)
+        [ "$n" -ge 1 ] || { echo "$1: no $2 script records, the scenes lost them"; exit 1; }
+    fi
+}
+check_scripts "$WIN_BUILD/VIP-Sim_Data" uWindowCapture.Runtime
+check_scripts "$MAC_BUILD/VIP-Sim.app/Contents/Resources/Data"
+
 rm -rf "$OUT"; mkdir -p "$OUT"
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
@@ -65,6 +85,7 @@ LAUNCHER="$LIN_BUILD/VIP-Sim.sh"
 # Every file the tarball needs is in the gate: a missing library or launcher used to be
 # swallowed by a silenced cp/chmod and the archive shipped without it.
 if [ -f "$LIN_BUILD/VIP-Sim" ] && [ -f "$PRESENTER" ] && [ -f "$PRESENTER_LIB" ] && [ -f "$LAUNCHER" ]; then
+    check_scripts "$LIN_BUILD/VIP-Sim_Data" uWindowCapture.Runtime
     mkdir -p "$STAGE/lin/VIP-Sim"
     cp -r "$LIN_BUILD/." "$STAGE/lin/VIP-Sim/"
     rm -rf "$STAGE/lin/VIP-Sim/"*_BurstDebugInformation_DoNotShip "$STAGE/lin/VIP-Sim/"*_BackUpThisFolder_ButDontShipItWithYourGame "$STAGE/lin/VIP-Sim/.vipsim-backend"

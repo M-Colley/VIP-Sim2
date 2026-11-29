@@ -150,6 +150,13 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   `game-ci/unity-builder@v6` and `softprops/action-gh-release@v3`. GitHub deprecated the
   Node 20 runtime of the earlier majors. The release job now fails if a downloaded
   artifact's digest does not match.
+- `tools/package-release.sh` refuses a player whose scenes lost their scripts. The first
+  2.2.0 players were built from a project opened through its 8.3 short path
+  (`C:\Users\LOCALA~1\...`). Unity reported success, but no script was bound: every VIP-Sim
+  component was missing and nothing was simulated. Reopened through the full path, the
+  Library kept uWindowCapture's scripts unbound, and that player captured no window. The
+  script checks each player for its MonoScript records in `globalgamemanagers.assets`:
+  over a hundred from Assembly-CSharp and, on Windows and Linux, uWindowCapture's.
 
 ---
 
