@@ -4,8 +4,8 @@
 > against the source, so that a lawyer can finish it quickly and a reviewer can check
 > every claim against the code. Have it reviewed before publishing.
 
-**Applies to:** VIP-Sim 2.1.0 (Windows, macOS, Linux) and the VIP-Sim website
-**Last updated:** 19 August 2026
+**Applies to:** VIP-Sim 2.2.0 (Windows, macOS, Linux) and the VIP-Sim website
+**Last updated:** 29 November 2026
 
 ### Who is responsible for what
 
@@ -56,10 +56,12 @@ list. Joining one does not join you to the other, and no address moves between t
 
 | Data | Why | Where it goes |
 |---|---|---|
-| **Screen / window images** | The window you select is captured so the simulation can be drawn over it. | Held in memory and drawn on screen. Never written to disk, never transmitted. |
+| **Screen / window images** | The window you select is captured so the simulation can be drawn over it. | Held in memory and drawn on screen. Written to disk only when you press the camera button (see review findings). Never transmitted. |
 | **Webcam images** | Only if you enable eye tracking. Used to estimate where you are looking. | Processed locally, frame by frame, by the on-device MediaPipe model. Not recorded, not transmitted. |
 | **Gaze coordinates** | Position the simulated impairment. | Held in memory. |
-| **Settings** (chosen effects, severities, chosen display, whether the tutorial has run) | Remember your setup between sessions. | Local only — Windows registry / macOS user defaults. |
+| **Settings** (chosen effects, severities, chosen display, viewing distance, screen width, whether the tutorial has run) | Remember your setup between sessions. | Local only — Windows registry / macOS user defaults. |
+| **Review findings** (the captured window with and without the simulation, your notes, impact and requirements, the product and reviewer names you enter, the viewing conditions, the window title only if you switch that on) | Document an accessibility review. | Written to `Pictures/VIP-Sim/Review <date and time>`, or to the folder your organisation's policy sets. Sent to nobody. |
+| **Organisation policy** (`policy.json`) | Apply settings your organisation fixed. | Read from the local file. VIP-Sim never writes or transmits it. |
 | **Logs and error reports** | Diagnose problems. | Written locally to the application data folder. Sent to nobody; you choose whether to attach them to a bug report. |
 
 Webcam images may constitute biometric data in some jurisdictions. VIP-Sim never stores or

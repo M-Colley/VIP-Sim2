@@ -7,6 +7,10 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+---
+
+## [2.2.0] — 2026-11-29
+
 ### Added: reviews and reports
 
 - **The camera button records a review finding.** Each press saves the captured window with
@@ -48,7 +52,8 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   software, with prices and contact still to be set. **docs/ACR.md** is a self-assessed
   accessibility conformance report for VIP-Sim itself (VPAT 2.5 INT, EN 301 549 and
   WCAG 2.2). **SECURITY.md**, **SUPPORT.md** and **CITATION.cff** are new.
-- **Releases carry an SPDX SBOM for each archive**, generated with anchore/sbom-action.
+- **Releases carry an SPDX SBOM for each archive**, generated with Syft (anchore/sbom-action
+  in CI).
 
 ### Fixed — what the simulation draws
 

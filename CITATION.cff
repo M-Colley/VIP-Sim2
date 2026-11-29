@@ -3,7 +3,8 @@ message: "If you use VIP-Sim in academic work, please cite the UIST 2025 paper."
 type: software
 title: "VIP-Sim"
 abstract: "Desktop overlay that simulates 21 vision-impairment symptoms over any application on Windows and macOS."
-version: "2.1.0"
+version: "2.2.0"
+date-released: "2026-11-29"
 license: MIT
 repository-code: "https://github.com/M-Colley/VIP-Sim2"
 authors:
