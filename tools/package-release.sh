@@ -46,6 +46,8 @@ check_scripts "$WIN_BUILD/VIP-Sim_Data" uWindowCapture.Runtime
 check_scripts "$MAC_BUILD/VIP-Sim.app/Contents/Resources/Data"
 
 rm -rf "$OUT"; mkdir -p "$OUT"
+# Absolute from here on: the archives are written from inside the staging folders.
+OUT=$(cd "$OUT" && pwd)
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 

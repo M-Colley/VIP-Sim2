@@ -7,6 +7,21 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Build and release tooling
+
+- **The CI release job packages with `tools/package-release.sh`.** It zipped Unity's build
+  folders as `VIP-Sim-Windows.zip`, `VIP-Sim-macOS.zip` and `VIP-Sim-Linux.zip`. The
+  website's download buttons link to `VIP-Sim-Windows-x64.zip`,
+  `VIP-Sim-macOS-universal.zip` and `VIP-Sim-Linux-x64.tar.gz`, so a release made by CI
+  would have broken them. Those zips also lacked `READ-ME-FIRST.md`, the licence, the
+  notices and the Linux presenter. The build jobs now run `VipSimBuild` as a local build
+  does, which also writes the Linux launcher. The release job builds the presenter,
+  packages the three players, generates the SBOMs for the archives the website links to,
+  and takes the release's title and text from `docs/RELEASE-NOTES-<version>.md`. It stops
+  if that file is missing. CI has no Unity licence, so these jobs have not run yet.
+- `package-release.sh` accepts a relative output folder. It wrote the archives from inside
+  its staging folders, where a relative path pointed elsewhere.
+
 ---
 
 ## [2.2.0] — 2026-11-29
