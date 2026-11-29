@@ -229,9 +229,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, project: windows, targetPlatform: StandaloneWindows64, experimental: false }
-          - { name: macOS,   project: macos,   targetPlatform: StandaloneOSX,       experimental: false }
-          - { name: Linux,   project: windows, targetPlatform: StandaloneLinux64,   experimental: true  }
+          - { name: Windows, project: windows, targetPlatform: StandaloneWindows64, method: BuildWindows, experimental: false }
+          - { name: macOS,   project: macos,   targetPlatform: StandaloneOSX,       method: BuildMacOS,   experimental: false }
+          - { name: Linux,   project: windows, targetPlatform: StandaloneLinux64,   method: BuildLinux,   experimental: true  }
     steps:
       - uses: actions/checkout@v7
         with: { lfs: true }
@@ -257,21 +257,23 @@ jobs:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: ${{ matrix.project }}
           targetPlatform: ${{ matrix.targetPlatform }}
+          # VipSimBuild, as for a local release: it sets the scenes, the scripting backend
+          # and the overlay's window settings, and writes the Linux launcher. game-ci's own
+          # build method does none of that. -buildOutput is relative to the project folder
+          # and lands in game-ci's build/<target>; buildName matches VipSimBuild's output
+          # names, so game-ci's chmod finds the macOS executable.
+          buildMethod: VipSim.EditorTools.VipSimBuild.${{ matrix.method }}
+          customParameters: -buildOutput ../build/${{ matrix.targetPlatform }}
           buildName: VIP-Sim
+          versioning: None
           allowDirtyBuild: true
-          # v5+ keeps .x86_64 on the Linux executable; docs/INSTALL.md runs ./VIP-Sim.
-          linux64RemoveExecutableExtension: true
 
-      - name: Package
-        run: |
-          mkdir -p dist
-          cd build && zip -qr "../dist/VIP-Sim-${{ matrix.name }}.zip" . && cd ..
-          ls -lh dist/
-
+      # The player folder as built. tools/package-release.sh in the release job turns the
+      # three players into the archives the website links to.
       - uses: actions/upload-artifact@v7
         with:
-          name: VIP-Sim-${{ matrix.name }}
-          path: dist/*.zip
+          name: player-${{ matrix.targetPlatform }}
+          path: build/${{ matrix.targetPlatform }}
           if-no-files-found: warn
 
   # ---------------------------------------------------------------------------
@@ -287,68 +289,89 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The release notes are written before the tag, as for a local release. Checked
+      # first, so a missing file stops the job before anything is packaged.
+      - name: Release notes
+        id: notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes="docs/RELEASE-NOTES-$version.md"
+          [ -f "$notes" ] || { echo "::error::$notes is missing; write it before tagging"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "path=$notes" >> "$GITHUB_OUTPUT"
+
+      # Each player goes where VipSimBuild writes it in a local build, which is where
+      # tools/package-release.sh looks.
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
-          pattern: VIP-Sim-*
-          merge-multiple: true
+          name: player-StandaloneWindows64
+          path: windows/Build/StandaloneWindows64
 
-      - name: List artifacts
-        run: ls -lhR artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          name: player-StandaloneOSX
+          path: macos/Build/StandaloneOSX
 
-      - name: Generate SBOM for each zip
-        run: mkdir -p sbom
+      - uses: actions/download-artifact@v8
+        continue-on-error: true  # the Linux build is experimental and may not exist
+        with:
+          name: player-StandaloneLinux64
+          path: windows/Build/StandaloneLinux64
+
+      # The Linux archive needs the Wayland presenter beside the player. Without a Linux
+      # player there is nothing to put it next to.
+      - name: Build the Linux presenter
+        if: hashFiles('windows/Build/StandaloneLinux64/VIP-Sim') != ''
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwayland-dev wayland-protocols libglib2.0-dev libpipewire-0.3-dev
+          bash linux/presenter/build.sh
+
+      # The same script as a local release: the archive names the website's download
+      # buttons link to, the documents inside each archive, the script-record check and
+      # SHA256SUMS.txt.
+      - name: Package
+        run: |
+          bash tools/package-release.sh "$GITHUB_WORKSPACE/dist"
+          mkdir -p sbom
 
       - name: SBOM (Windows)
-        if: hashFiles('artifacts/VIP-Sim-Windows.zip') != ''
         uses: anchore/sbom-action@v0.24.4
         with:
-          file: artifacts/VIP-Sim-Windows.zip
+          file: dist/VIP-Sim-Windows-x64.zip
           format: spdx-json
-          output-file: sbom/VIP-Sim-Windows.spdx.json
+          output-file: sbom/VIP-Sim-Windows-x64.spdx.json
           upload-artifact: false
           upload-release-assets: false
 
       - name: SBOM (macOS)
-        if: hashFiles('artifacts/VIP-Sim-macOS.zip') != ''
         uses: anchore/sbom-action@v0.24.4
         with:
-          file: artifacts/VIP-Sim-macOS.zip
+          file: dist/VIP-Sim-macOS-universal.zip
           format: spdx-json
-          output-file: sbom/VIP-Sim-macOS.spdx.json
+          output-file: sbom/VIP-Sim-macOS-universal.spdx.json
           upload-artifact: false
           upload-release-assets: false
 
       - name: SBOM (Linux)
-        if: hashFiles('artifacts/VIP-Sim-Linux.zip') != ''
+        if: hashFiles('dist/VIP-Sim-Linux-x64.tar.gz') != ''
         uses: anchore/sbom-action@v0.24.4
         with:
-          file: artifacts/VIP-Sim-Linux.zip
+          file: dist/VIP-Sim-Linux-x64.tar.gz
           format: spdx-json
-          output-file: sbom/VIP-Sim-Linux.spdx.json
+          output-file: sbom/VIP-Sim-Linux-x64.spdx.json
           upload-artifact: false
           upload-release-assets: false
 
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
+          name: VIP-Sim ${{ steps.notes.outputs.version }}
+          body_path: ${{ steps.notes.outputs.path }}
           files: |
-            artifacts/*.zip
+            dist/VIP-Sim-*.zip
+            dist/VIP-Sim-*.tar.gz
+            dist/SHA256SUMS.txt
             sbom/*.spdx.json
-          generate_release_notes: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}
-          body: |
-            ## VIP-Sim ${{ github.ref_name }}
-
-            Built with Unity ${{ env.UNITY_VERSION }}.
-
-            **Windows** — unblock the zip (right-click → Properties → Unblock) before extracting.
-            **macOS** — right-click → Open on first launch, then grant Screen Recording
-            in System Settings and **restart the app**.
-            **Linux** — experimental; needs `xdg-desktop-portal` + PipeWire.
-
-            > Gaze calibration files from releases before 2.0 are not compatible with
-            > UnitEye 1.1 and fall back to raw gaze. **Recalibrate after upgrading.**
-
-            See [INSTALL.md](docs/INSTALL.md) for full setup.
