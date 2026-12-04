@@ -7,6 +7,45 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Fixed: what the simulation draws
+
+- **Nystagmus runs at the cited timing by default.** The foveation, rise and exponent
+  sliders run the other way round from the values (`1 - x`, `1 - x`, `4 - x`), and their
+  defaults were the values themselves. So 0.12, 0.13 and 1.75 ran as a 0.88 s foveation
+  period, a 0.87 s rise and exponent 2.25: a 1.75 s cycle in place of 0.25 s. The defaults
+  in the script and the scene are now the slider positions 0.88, 0.87 and 2.25. Saved
+  settings and profiles keep their positions, so one saved at the old defaults still runs
+  the slow cycle.
+- **Scintillation no longer flickers at the frame rate.** Teichopsia and scintillating
+  floaters hash their noise with a seed that advanced every frame, so the noise was redrawn
+  60 times a second on one display and 144 on another, where it fused into a grey veil.
+  Teichopsia now redraws it 17.8 times a second, the mean scintillation rate of migraine
+  aura measured by Crotogino, Feindel and Wilkinson (2001,
+  doi:10.1046/j.1526-4610.2001.111006040.x). Scintillating floaters redraw it 10 times a
+  second at Speed 1. Speed scales that rate and Speed 0 holds the noise still.
+- **Floaters and the teichopsia aura keep their shape on wide screens.** The floater
+  overlay was a 1024 x 1024 texture and the aura a 512 x 512 mask, each stretched over the
+  frame. On a 16:9 screen each floater, the central region the floaters gather in, and the
+  aura's ring were 1.78 times wider than tall. The floater overlay now has the frame's
+  aspect ratio and is redrawn when the frame changes shape. Floater size and the central
+  radius stay in 1/1024 of the frame height, so each floater covers less of a wide frame
+  than before. The aura shader scales the mask's horizontal axis by the frame's aspect
+  ratio, so the ring keeps its height and loses the extra width.
+
+### Tests and documents
+
+- The EditMode test on effect shaders required every `Hidden/` shader on disk in Always
+  Included Shaders, and failed. The effects reference their shaders through the serialized
+  `Shader` field of their components in the scene, which keeps those shaders in the build.
+  Four shaders on disk (myGlitch, myInpainter, myLed, myNoise) belong to no effect in the
+  build. The test now checks each effect component in the build scenes: its `Shader` field
+  must point at a shader asset, or the shader it finds by name must be always included.
+- New EditMode tests check the scintillation rate at 30 to 240 frames per second, the
+  floater overlay's aspect ratio, and the nystagmus defaults in the script and the build
+  scenes.
+- `THIRD-PARTY-NOTICES.md` named Unity 6000.5.8f1 as the engine of the builds. Releases
+  2.1.0 and 2.2.0 were built with 6000.6.7f1.
+
 ### Build and release tooling
 
 - **The CI release job packages with `tools/package-release.sh`.** It zipped Unity's build

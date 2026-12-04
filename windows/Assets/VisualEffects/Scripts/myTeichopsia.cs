@@ -18,7 +18,7 @@ namespace VisSim
         public bool gazeContingent = true;
 
         // internal
-        private float Seed = 0.5f; //  number used to initialize the noise generator
+        private float Seed = 0f; // number used to initialize the noise generator
         private int width_px = 512;
         private int height_px = 512;
         // outer/overall properties
@@ -93,12 +93,9 @@ namespace VisSim
         // Update is called once per frame
 		protected override void OnUpdate()
         {
-            // Update seed
-            Seed += Time.deltaTime * 0.25f;
-            // Reset the Seed after a while, some GPUs don't like big numbers
-            if (Seed > 1000f)
-                Seed = 0.5f;
-            
+            // A new noise field at the aura's scintillation rate, whatever the frame rate.
+            Seed = SteppedSeed(Time.time, AuraScintillationHz);
+
             // Gaze-contingent
             if (gazeContingent)
             {
@@ -118,6 +115,7 @@ namespace VisSim
         {
             // update params
             Material.SetVector("_Params", new Vector3(Seed, Strength, LumContribution));
+            Material.SetFloat("_Aspect", source.height > 0 ? (float)source.width / source.height : 1f);
 
             // Blit, with pass 3 (coloured noise, luminance-weighted). Without a pass index
             // Blit draws every pass in turn into the same target, so the first three were

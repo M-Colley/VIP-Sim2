@@ -4,12 +4,16 @@ namespace VisSim
 {
     public class myNystagmus : LinkableBaseEffect
      {
+        // These three are slider positions. The cycle runs on 1 - foveat_d, 1 - rise_d and
+        // 4 - rise_exp (see run_foveat_d below), so the defaults are the positions that run
+        // at C & B's values. They were 0.12, 0.13 and 1.75, the values themselves, which ran
+        // as a 0.88 s foveation period, a 0.87 s rise and exponent 2.25.
         [Linkable, Range(0f, 1f)]
-        public float foveat_d = 0.12f;                  // duration of sustained/'0'/foveation period [0.12 in C & B]
+        public float foveat_d = 0.88f;                  // runs as a 0.12 s sustained/'0'/foveation period [0.12 in C & B]
         [Linkable, Range(0f, 1f)]
-        public float rise_d = 0.13f;                    // duration of rise period [~0.15 in C & B]
+        public float rise_d = 0.87f;                    // runs as a 0.13 s rise period [~0.15 in C & B]
         [Linkable, Range(0.1f, 4f)]
-        public float rise_exp = 1.75f;        	        // rise exponent(e.g, 1==linear, 2==exponential)  [~1.75 in C&B]
+        public float rise_exp = 2.25f;                  // runs as rise exponent 1.75 (1 == linear, 2 == exponential) [~1.75 in C&B]
         [Linkable, Range(0.1f, 20f)]
         public float amp_deg = 8f;                      // total shift rightwards [8 in C & B]
         [Linkable, Range(0.1f, 4f)]

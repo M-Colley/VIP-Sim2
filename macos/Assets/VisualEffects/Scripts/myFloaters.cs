@@ -60,9 +60,17 @@ namespace VisSim
         //private float _old_floaterSize = 1;
         //private float _old_floaterDensity = 0.5f;
 
-        private const int OverlayWidth = 1024;
+        // The overlay's width follows the frame's aspect ratio, so a texel is square on screen.
+        // It was 1024 x 1024 stretched over the whole frame: on a 16:9 screen every floater,
+        // and the central region they gather in, came out 1.78 times wider than tall.
+        // floaterSize and circleRadius stay in texels of the 1024 texel height.
         private const int OverlayHeight = 1024;
-        private const int MaxFloaterCount = OverlayWidth * OverlayHeight / 10;
+        private int overlayWidth = OverlayHeight;
+
+        // Rate at which the scintillating floaters' noise changes at Speed 1. No measured rate
+        // exists for this sparkle, which in asteroid hyalosis comes from eye movement; the value
+        // keeps it a visible flicker on any display. Speed scales it and Speed 0 freezes it.
+        private const float SparkleHz = 10f;
 
         private Color[] floaterPixels;
         private bool overlayRegenerationQueued;
@@ -85,7 +93,8 @@ namespace VisSim
             previousCenter = center;
             previousRadius = circleRadius;
             overlayRegenerationQueued = false;
-            // init floater texture
+            // init floater texture, at the screen's aspect until a frame reports its own
+            overlayWidth = OverlayWidthFor(Screen.width, Screen.height);
             generateOverlayTexture();
 
             // call base method to enable effect
@@ -168,14 +177,24 @@ namespace VisSim
 #endif
 
 
+            // A frame of another shape (window resized, gallery or capture render target)
+            // gets an overlay of its own shape before it is drawn.
+            int width = OverlayWidthFor(source.width, source.height);
+            if (width != overlayWidth)
+            {
+                overlayWidth = width;
+                generateOverlayTexture();
+            }
+
             // set params
             Material.SetVector("_UV_Transform", UV_Transform);
             Material.SetFloat("_Intensity", intensity);
             Material.SetTexture("_Overlay", texture);
             Material.SetVector("_WarpParams", new Vector3(Frequency, Amplitude, Timer));
 
-            // update params
-            Material.SetVector("_ScintillateParams", new Vector3(Timer, ScStrength, ScLumContribution));
+            // update params. The seed steps at SparkleHz on the Speed-scaled timer; the
+            // timer itself changed every frame, which redrew the noise at the frame rate.
+            Material.SetVector("_ScintillateParams", new Vector3(SteppedSeed(Timer, SparkleHz), ScStrength, ScLumContribution));
 
             // Blit
             switch (floaterType)
@@ -200,11 +219,20 @@ namespace VisSim
         //private float maxGradient = 0.95f; // Maximum gradient value
 
 
+        // Overlay width in texels for a frame of the given size, OverlayHeight tall.
+        public static int OverlayWidthFor(int frameWidth, int frameHeight)
+        {
+            if (frameWidth <= 0 || frameHeight <= 0) return OverlayHeight;
+            float aspect = (float)frameWidth / frameHeight;
+            return Mathf.Clamp(Mathf.RoundToInt(OverlayHeight * aspect), OverlayHeight / 4, OverlayHeight * 4);
+        }
+
         private void generateOverlayTexture()
         {
             Debug.Log("Generating Floaters with custom parameters");
 
-            if (texture == null || texture.width != OverlayWidth || texture.height != OverlayHeight)
+            int maxFloaterCount = overlayWidth * OverlayHeight / 10;
+            if (texture == null || texture.width != overlayWidth || texture.height != OverlayHeight)
             {
                 if (texture != null)
                 {
@@ -218,10 +246,10 @@ namespace VisSim
                     }
                 }
 
-                texture = new Texture2D(OverlayWidth, OverlayHeight, TextureFormat.RGBA32, false);
+                texture = new Texture2D(overlayWidth, OverlayHeight, TextureFormat.RGBA32, false);
             }
 
-            int pixelCount = OverlayWidth * OverlayHeight;
+            int pixelCount = overlayWidth * OverlayHeight;
             if (floaterPixels == null || floaterPixels.Length != pixelCount)
             {
                 floaterPixels = new Color[pixelCount];
@@ -232,15 +260,15 @@ namespace VisSim
             }
 
             int numFloaters = Mathf.FloorToInt(floaterDensity * 100f); // Adjustable density
-            if (numFloaters > MaxFloaterCount)
+            if (numFloaters > maxFloaterCount)
             {
-                Debug.LogWarning($"Floater density {floaterDensity} generates {numFloaters} floaters. Clamping to {MaxFloaterCount} to avoid long stalls.");
-                numFloaters = MaxFloaterCount;
+                Debug.LogWarning($"Floater density {floaterDensity} generates {numFloaters} floaters. Clamping to {maxFloaterCount} to avoid long stalls.");
+                numFloaters = maxFloaterCount;
             }
 
             for (int i = 0; i < numFloaters; i++)
             {
-                AddFloater(floaterPixels, OverlayWidth, OverlayHeight, floaterSize);
+                AddFloater(floaterPixels, overlayWidth, OverlayHeight, floaterSize);
             }
 
             texture.SetPixels(floaterPixels);
