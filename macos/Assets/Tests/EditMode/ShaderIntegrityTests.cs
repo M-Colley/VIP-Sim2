@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
@@ -12,16 +14,17 @@ namespace VipSim.Tests
     /// <summary>
     /// "Avoiding the pink screen of doom."
     ///
-    /// The effect shaders are never attached to a GameObject -- each effect calls
-    /// Shader.Find(...) at runtime and blits with the result. Unity's build-time
-    /// shader stripping only keeps shaders it can see referenced by a scene or a
-    /// material, so a Hidden/VisSim shader that is not in Always Included Shaders
-    /// compiles fine in the editor and then renders magenta in the shipped build.
-    /// That failure mode is called out by name in a source comment in myFieldLoss.cs,
-    /// which means it has bitten this project before.
+    /// Each effect blits with the shader in its serialized BaseEffect.Shader field and
+    /// falls back to Shader.Find(...) when the field is empty. A build keeps only the
+    /// shaders a build scene references (that field counts) and those in Always Included
+    /// Shaders, so an effect with an empty field and a shader in neither compiles fine in
+    /// the editor and then renders magenta in the shipped build. That failure mode is
+    /// called out by name in a source comment in myFieldLoss.cs, which means it has bitten
+    /// this project before.
     ///
-    /// These tests are data-driven: they discover the shaders on disk rather than
-    /// hardcoding a list, so a newly added symptom is covered automatically.
+    /// These tests are data-driven: they discover the shaders on disk and the effects in
+    /// the build scenes rather than hardcoding a list, so a newly added symptom is covered
+    /// automatically.
     /// </summary>
     [TestFixture]
     [Category("Shader Integrity")]
@@ -74,14 +77,8 @@ namespace VipSim.Tests
                 "would silently do nothing.");
         }
 
-        [Test]
-        public void HiddenEffectShadersAreInAlwaysIncludedShaders()
+        private static HashSet<string> AlwaysIncludedShaderNames()
         {
-            // Only Hidden/ shaders are at risk: they have no material or scene
-            // reference for the stripper to follow.
-            var hidden = DeclaredShaderNames().Where(n => n.StartsWith("Hidden/")).ToArray();
-            if (hidden.Length == 0) Assert.Ignore("no Hidden/ shaders declared");
-
             var graphicsSettings = AssetDatabase
                 .LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")
                 .FirstOrDefault(a => a != null && a.GetType().Name == "GraphicsSettings");
@@ -98,13 +95,70 @@ namespace VipSim.Tests
                 var s = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
                 if (s != null) included.Add(s.name);
             }
+            return included;
+        }
 
-            var missing = hidden.Where(n => !included.Contains(n)).OrderBy(n => n).ToArray();
+        // The name an effect passes to Shader.Find, from an instance on an inactive object so
+        // that neither Awake nor OnEnable runs.
+        private static string FallbackShaderName(Type type, MethodInfo getShaderName)
+        {
+            var go = new GameObject("shader-name") { hideFlags = HideFlags.HideAndDontSave };
+            go.SetActive(false);
+            try
+            {
+                return (string)getShaderName.Invoke(go.AddComponent(type), null);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
 
-            Assert.That(missing, Is.Empty,
-                "These Hidden/ shaders are blitted via Shader.Find but are not in " +
-                "Project Settings > Graphics > Always Included Shaders. They will be stripped " +
-                "from the build and render magenta:\n  " + string.Join("\n  ", missing));
+        [Test]
+        public void EveryEffectInTheBuildHasItsShader()
+        {
+            var always = AlwaysIncludedShaderNames();
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            Assert.That(scenes, Is.Not.Empty, "no scenes in the build");
+
+            var script = new Regex(@"m_Script: \{fileID: 11500000, guid: (?<g>[0-9a-f]{32})");
+            var field = new Regex(@"\n  Shader: \{fileID: (?<id>-?\d+)(, guid: (?<g>[0-9a-f]{32}))?");
+            var problems = new List<string>();
+            int effects = 0;
+            foreach (var scene in scenes)
+            {
+                // One YAML document per serialized object.
+                foreach (var doc in Regex.Split(File.ReadAllText(scene), @"\r?\n--- !u!"))
+                {
+                    Match m = script.Match(doc), s = field.Match(doc);
+                    if (!m.Success || !s.Success) continue;
+                    var type = AssetDatabase.LoadAssetAtPath<MonoScript>(
+                        AssetDatabase.GUIDToAssetPath(m.Groups["g"].Value))?.GetClass();
+                    var getShaderName = type?.GetMethod("GetShaderName",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (getShaderName == null) continue;
+                    effects++;
+
+                    if (s.Groups["g"].Success)
+                    {
+                        // A reference keeps the shader in the build, if the asset exists.
+                        if (AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(s.Groups["g"].Value)) == null)
+                            problems.Add($"{type.Name} in {scene}: its Shader field points at a missing asset");
+                        continue;
+                    }
+
+                    // Empty field: the effect calls Shader.Find, which finds only what the build kept.
+                    string name = FallbackShaderName(type, getShaderName);
+                    if (!always.Contains(name))
+                        problems.Add($"{type.Name} in {scene}: empty Shader field, and {name} is not in Always Included Shaders");
+                }
+            }
+
+            Assert.That(effects, Is.GreaterThan(0), "no effect components found in the build scenes");
+            Assert.That(problems, Is.Empty,
+                "These effects would render magenta in the build. Assign the shader to the " +
+                "component's Shader field or add it to Project Settings > Graphics > Always " +
+                "Included Shaders:\n  " + string.Join("\n  ", problems));
         }
     }
 }

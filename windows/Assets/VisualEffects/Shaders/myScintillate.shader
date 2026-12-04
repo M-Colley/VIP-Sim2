@@ -7,6 +7,7 @@ Shader "Hidden/VisSim/myScintillate"
 		_MainTex ("Base (RGB)", 2D) = "white" {}
 		_Params ("Seed (X) Strength (Y) Lum Contribution (Z)", Vector) = (0, 0, 0, 0)
 		_Boost("Saturation Boost (Float)", Float) = 1.0
+		_Aspect("Frame width / height", Float) = 1.0
 	}
 
 	CGINCLUDE
@@ -19,6 +20,7 @@ Shader "Hidden/VisSim/myScintillate"
 		sampler2D _MaskOverlay;
 		half _MouseX, _MouseY;
 		half _Boost;
+		float _Aspect;
 
 
 		half4 frag_mono(v2f_img i) : SV_Target
@@ -58,8 +60,11 @@ Shader "Hidden/VisSim/myScintillate"
 				_MouseY = 1.0 - _MouseY;
 			# endif
 			float2 mouseOffset = (half2(0.5, 0.5) - half2(_MouseX, _MouseY)); // map 0-1 (min/max of screen) to -.5 to +.5
-			float2 degcoords = i.uv - mouseOffset;
-			degcoords = degcoords*.5 + .25; // map 0-1 to 0.25-0.75 (i.e., since deg tex is twice as big) [this has to be a hack! must be a better way of doing this...)
+			// Offset from the point of gaze in frame heights, so the mask is as wide as it is
+			// tall on any frame. Scaled by 0.5 into the mask's central half: the frame height
+			// spans 0.25-0.75 of it. Without the aspect factor the 512 x 512 mask stretched
+			// with the frame, and the aura was 1.78 times wider than tall on a 16:9 screen.
+			float2 degcoords = (i.uv - mouseOffset - 0.5) * float2(_Aspect, 1.0) * 0.5 + 0.5;
 
 			// is this necessary???
 			//degcoords = UnityStereoScreenSpaceUVAdjust(degcoords, _Overlay_ST);

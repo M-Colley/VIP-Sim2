@@ -71,5 +71,22 @@ namespace VisSim
 		protected virtual void OnRenderImage(RenderTexture source, RenderTexture destination) { }
 
 		protected virtual string GetShaderName() { return "null"; }
+
+		// Mean scintillation rate of migraine aura, matched against a flickering stimulus over
+		// 36 auras: Crotogino, Feindel & Wilkinson (2001), Headache 41:40-48,
+		// doi:10.1046/j.1526-4610.2001.111006040.x.
+		public const float AuraScintillationHz = 17.8f;
+
+		// Seed for the hash noise of a scintillating effect, changing hz times a second.
+		// The noise hashes uv + seed, so any change in the seed draws a new, uncorrelated field.
+		// A seed advanced by Time.deltaTime therefore redrew the noise on every rendered frame:
+		// the flicker ran at the frame rate, 60 Hz on one display and 144 Hz on another, and
+		// above flicker fusion it read as a grey veil. Consecutive steps are 0.618 apart, far
+		// enough to decorrelate the hash; the modulo keeps the seed small for half precision.
+		public static float SteppedSeed(float timeSeconds, float hz)
+		{
+			double step = System.Math.Floor((double)timeSeconds * hz);
+			return (float)((step * 0.6180339887498949) % 97.0);
+		}
 	}
 }

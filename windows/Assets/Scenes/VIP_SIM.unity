@@ -9569,9 +9569,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Shader: {fileID: 4800000, guid: 414b5f41cf69249998c343994a9644ca, type: 3}
   LinkEyes: 1
-  foveat_d: 0.12
-  rise_d: 0.13
-  rise_exp: 1.75
+  foveat_d: 0.88
+  rise_d: 0.87
+  rise_exp: 2.25
   amp_deg: 8
   baselineErr_deg: 0.73333335
   direction_deg: 0
