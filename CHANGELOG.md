@@ -7,6 +7,10 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+---
+
+## [2.2.1] — 2026-12-04
+
 ### Fixed: what the simulation draws
 
 - **Nystagmus runs at the cited timing by default.** The foveation, rise and exponent
@@ -44,7 +48,7 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   floater overlay's aspect ratio, and the nystagmus defaults in the script and the build
   scenes.
 - `THIRD-PARTY-NOTICES.md` named Unity 6000.5.8f1 as the engine of the builds. Releases
-  2.1.0 and 2.2.0 were built with 6000.6.7f1.
+  2.1.0, 2.2.0 and 2.2.1 were built with 6000.6.7f1.
 
 ### Build and release tooling
 
