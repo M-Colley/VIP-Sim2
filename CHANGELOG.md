@@ -7,6 +7,10 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+---
+
+## [2.2.2] — 2026-12-14
+
 ### Changed: engine
 
 - **Unity 6000.7.0f1 in both projects** (was 6000.5.8f1). Opening the projects in 6.7 moved
