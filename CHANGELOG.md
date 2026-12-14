@@ -7,6 +7,13 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Removed
+
+- **`Exocortex.DSP.dll` and `zxing.unity.dll`** from both projects. No script, scene, prefab or
+  assembly definition referenced them, yet every player shipped them, without the licence
+  notices ZXing (Apache-2.0) and Exocortex.DSP require. Unity 6.7 also warned that their
+  `.meta` files used a PluginImporter version below its minimum.
+
 ---
 
 ## [2.2.2] — 2026-12-14
