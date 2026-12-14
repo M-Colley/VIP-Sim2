@@ -24,8 +24,10 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   `com.unity.ugui` from 2.0.0 to 2.7.0, `com.unity.inputsystem` from 1.20.1 to 6.7.0 and
   `com.unity.test-framework` from 1.5.1 to 1.9.0, and added the built-in modules 6.7 lists
   by default (localization runtime, smart strings, sprite mask, tetgen). App UI, which
-  `com.unity.ai.inference` depends on, now sets the scripting define `APP_UI_EDITOR_ONLY`
-  in place of `SENTIS_ANALYTICS_ENABLED`; no project code reads either. 6.7 writes the
+  `com.unity.ai.inference` depends on, sets the scripting define `APP_UI_EDITOR_ONLY`. The
+  inference package adds `SENTIS_ANALYTICS_ENABLED` at each editor start when Unity Editor
+  analytics is on and removes it when analytics is off, so the define follows each
+  machine's setting; only the package's editor code reads it. 6.7 writes the
   project's package security policy to `ProjectSettings/PackageManager.policy`, which is
   committed, and re-serialised the texture importer metadata.
 - `ToolbarPolishSetup` sets `textWrappingMode`. `enableWordWrapping` is a compile error
