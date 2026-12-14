@@ -210,7 +210,7 @@ namespace VipSim.EditorTools
                 clone.name = LabelName;
                 var txt = clone.GetComponent<TMP_Text>();
                 txt.text = "";
-                txt.enableWordWrapping = true;
+                txt.textWrappingMode = TextWrappingModes.Normal;
                 txt.alignment = TextAlignmentOptions.TopRight;
                 txt.raycastTarget = false; // must never eat clicks meant for the toolbar
 

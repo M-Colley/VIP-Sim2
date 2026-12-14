@@ -23,7 +23,7 @@ on:
         default: true
 
 env:
-  UNITY_VERSION: 6000.5.8f1
+  UNITY_VERSION: 6000.7.0f1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
