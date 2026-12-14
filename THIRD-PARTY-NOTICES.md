@@ -106,7 +106,8 @@ Windows or macOS builds, and no generated code is committed.
 
 ## Unity Engine and TextMesh Pro
 
-The project is pinned to Unity 6000.5.8f1. Releases 2.1.0, 2.2.0 and 2.2.1 were built with Unity
+The project is pinned to Unity 6000.7.0f1, and releases from 2.2.2 on are built with it.
+Releases 2.0.0 and 2.0.1 were built with Unity 6000.5.8f1, and 2.1.0, 2.2.0 and 2.2.1 with
 6000.6.7f1. The Unity Runtime is redistributed under the Unity Companion
 Licence / the Unity Terms of Service accepted by the licence holder. TextMesh Pro ships as
 part of the engine under the same terms.

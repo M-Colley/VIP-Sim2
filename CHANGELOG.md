@@ -7,6 +7,22 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Changed: engine
+
+- **Unity 6000.7.0f1 in both projects** (was 6000.5.8f1). Opening the projects in 6.7 moved
+  `com.unity.ugui` from 2.0.0 to 2.7.0, `com.unity.inputsystem` from 1.20.1 to 6.7.0 and
+  `com.unity.test-framework` from 1.5.1 to 1.9.0, and added the built-in modules 6.7 lists
+  by default (localization runtime, smart strings, sprite mask, tetgen). App UI, which
+  `com.unity.ai.inference` depends on, now sets the scripting define `APP_UI_EDITOR_ONLY`
+  in place of `SENTIS_ANALYTICS_ENABLED`; no project code reads either. 6.7 writes the
+  project's package security policy to `ProjectSettings/PackageManager.policy`, which is
+  committed, and re-serialised the texture importer metadata.
+- `ToolbarPolishSetup` sets `textWrappingMode`. `enableWordWrapping` is a compile error
+  (CS0619) from Unity 6.6 on.
+- CI, the README and the macOS testing guide name 6000.7.0f1. The `.slnx` solution files
+  that Unity 6.6 and later generate are ignored.
+- The EditMode tests pass in both projects in 6000.7.0f1, 79 of 79.
+
 ---
 
 ## [2.2.1] — 2026-12-04

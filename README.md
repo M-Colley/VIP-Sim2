@@ -118,7 +118,7 @@ We are currently in release 1.9.
 
 If you want to use our shaders for your own project or use/contribute to VIP-Sim these are the Prerequisites
 
-- Unity **6000.5.8f1** (Unity 6.5) — the projects have been upgraded and no longer open on 2022.3
+- Unity **6000.7.0f1** (Unity 6.7). The projects no longer open in older Unity versions.
 - .NET Framework ≥ 4.x
 - Windows 10/11 or macOS
 - A webcam (optional; without one VIP-Sim follows the mouse instead of your gaze)

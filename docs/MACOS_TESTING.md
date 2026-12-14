@@ -23,7 +23,7 @@ If `packages/` looks empty or short, you are missing Git LFS:
 git lfs install && git lfs pull
 ```
 
-Sanity check — both must print `6000.5.8f1`:
+Sanity check: both must print `6000.7.0f1`.
 
 ```bash
 grep m_EditorVersion windows/ProjectSettings/ProjectVersion.txt macos/ProjectSettings/ProjectVersion.txt
@@ -31,9 +31,9 @@ grep m_EditorVersion windows/ProjectSettings/ProjectVersion.txt macos/ProjectSet
 
 ---
 
-## 2. Install Unity 6000.5.8f1
+## 2. Install Unity 6000.7.0f1
 
-In Unity Hub → Installs → Install Editor → **6000.5.8f1**.
+In Unity Hub → Installs → Install Editor → **6000.7.0f1**.
 
 Tick these modules (the last one matters — the default is Mono):
 
@@ -132,7 +132,7 @@ Press Play. Expect no `NullReferenceException`. Then:
 Menu: **VIP-Sim → Build → macOS (Universal)**, or:
 
 ```bash
-/Applications/Unity/Hub/Editor/6000.5.8f1/Unity.app/Contents/MacOS/Unity \
+/Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity \
   -batchmode -quit -projectPath macos \
   -buildTarget OSXUniversal \
   -executeMethod VipSim.EditorTools.VipSimBuild.BuildMacOS \
