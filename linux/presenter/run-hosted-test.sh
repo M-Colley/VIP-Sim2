@@ -94,7 +94,12 @@ fi
 
 cd "$PLAYER_DIR"
 sh ./VIP-Sim.sh -logFile $OUT/player.log > $OUT/presenter.log 2>&1 &
-sleep 16
+# The interface reports itself once it is up. On a busy machine that takes longer than any fixed wait.
+for i in \$(seq 1 90); do
+    grep -aq 'ROWS list' $OUT/player.log 2>/dev/null && break
+    sleep 1
+done
+sleep 4
 
 # A real click, travelling the real path: sway -> the layer surface -> the presenter ->
 # the host -> the player. (1196,12) is the toolbar's info button.
@@ -129,7 +134,7 @@ export WLR_BACKENDS=wayland
 export WLR_RENDERER=pixman
 export XDG_CURRENT_DESKTOP=sway
 
-timeout $((RUN_FOR + 90)) dbus-run-session -- sway -c "$OUT/sway.conf" > "$OUT/sway.log" 2>&1
+timeout $((RUN_FOR + 180)) dbus-run-session -- sway -c "$OUT/sway.conf" > "$OUT/sway.log" 2>&1
 
 # Nobody could see or close a player that outlives its presenter.
 sleep 6

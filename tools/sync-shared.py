@@ -5,9 +5,10 @@
     python tools/sync-shared.py --check   report differences and exit 1 (CI)
 
 The two Unity projects hold their own copies of the same scripts and shaders. Edit the copy in
-windows/ and run this. Every file that exists in both projects is shared unless it is listed in
-PLATFORM_SPECIFIC. Code for one platform goes behind a build target (UNITY_STANDALONE_WIN,
-_OSX, _LINUX), never behind UNITY_EDITOR_WIN: the macOS project is edited on Windows too.
+windows/ and run this. Every file is shared, new ones included, unless it is listed in
+PLATFORM_SPECIFIC or WINDOWS_ONLY. Code for one platform goes behind a build target
+(UNITY_STANDALONE_WIN, _OSX, _LINUX), never behind UNITY_EDITOR_WIN: the macOS project is edited
+on Windows too.
 """
 
 import difflib
@@ -25,9 +26,17 @@ PLATFORM_SPECIFIC = {
 }
 # Same file, other folder.
 MOVED = {"VisualEffects/Profiles/SettingsManager.cs": "Scripts/SettingsManager.cs"}
-# Each file here has to exist in both projects, or a symptom is missing on one platform.
-REQUIRED = "VisualEffects/"
-WINDOWS_ONLY = "VisualEffects/Profiles/"
+# Window capture, the Linux port and its build check have no counterpart on macOS.
+WINDOWS_ONLY = {
+    "Editor/VipSimEffectGallery.cs",
+    "Scripts/Capture/ICaptureSource.cs",
+    "Scripts/CaptureNotice.cs",
+    "Scripts/HideMenu.cs",
+    "Scripts/LinuxCaptureSurface.cs",
+    "Scripts/OverlayScreen.cs",
+    "Scripts/WindowCaptureMode.cs",
+    "Scripts/WindowIconLoader.cs",
+}
 
 
 def text(path):
@@ -41,12 +50,20 @@ def main():
     for source in sorted(p for f in FOLDERS for p in (win / f).rglob("*") if p.suffix in SUFFIXES):
         rel = source.relative_to(win).as_posix()
         target = mac / MOVED.get(rel, rel)
-        if rel in PLATFORM_SPECIFIC:
+        if rel in PLATFORM_SPECIFIC or rel in WINDOWS_ONLY:
             continue
         if not target.exists():
-            if rel.startswith(REQUIRED) and not rel.startswith(WINDOWS_ONLY):
+            if check:
                 failed += 1
-                print(f"::error file=windows/Assets/{rel}::missing in macos/")
+                print(f"::error file=windows/Assets/{rel}::missing in macos/; run tools/sync-shared.py")
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                for suffix in ("", ".meta"):
+                    target.with_name(target.name + suffix).write_bytes(
+                        source.with_name(source.name + suffix).read_bytes()
+                    )
+                shared += 1
+                print(f"added {rel}")
             continue
         shared += 1
         a, b = text(source), text(target)
