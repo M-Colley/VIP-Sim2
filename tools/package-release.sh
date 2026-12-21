@@ -69,7 +69,9 @@ cp "$ROOT/docs/ACCESSIBILITY.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" \
 cp -r "$ROOT/licenses" "$STAGE/win/"
 ( cd "$STAGE/win" && zip -q -r -y "$OUT/VIP-Sim-Windows-x64.zip" . )
 # The same files as an installer, for software deployment.
-if command -v wixl >/dev/null; then
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "no MSI: Windows Installer cannot tell $VERSION from its release"
+elif command -v wixl >/dev/null && command -v msiinfo >/dev/null; then
     bash "$ROOT/tools/windows-msi.sh" "$STAGE/win" "$VERSION" "$OUT/VIP-Sim-Windows-x64.msi"
 else
     echo "no MSI: install wixl and msitools"

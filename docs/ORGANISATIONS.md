@@ -30,6 +30,10 @@ Use VIP-Sim alongside testing with people with vision impairments. Disability si
 
 VIP-Sim itself is partially accessible and has no screen reader support. [ACCESSIBILITY.md](ACCESSIBILITY.md) lists what works and what does not. [ACR.md](ACR.md) is a conformance self-assessment.
 
+## Photosensitivity
+
+The visual aura flickers 17.8 times per second. People with photosensitive epilepsy should not switch it on. Announce it before you show it in a workshop. [ACCESSIBILITY.md](ACCESSIBILITY.md#other-known-gaps) has the measurement.
+
 ## Data flows
 
 The table summarises [PRIVACY.md](PRIVACY.md), which is the authoritative text. That file is a draft pending legal review.

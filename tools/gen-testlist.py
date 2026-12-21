@@ -267,7 +267,7 @@ GROUPS = [
     {
         "key": "D",
         "title": "The effects themselves",
-        "note": "Read the ALPHA line in the log alongside these — it names every effect that is "
+        "note": "Read the ROWS line in the log alongside these — it names every effect that is "
                 "actually enabled, which settles most arguments about whether an effect ran.",
         "tests": [
             {
@@ -296,7 +296,7 @@ GROUPS = [
                 "expect": "The simulation is drawn over the desktop, not instead of it.",
                 "fail": "Four separate shaders mangled the framebuffer alpha, each producing a "
                         "different flavour of the same fault: a dimming sweep, a grey wash, and "
-                        "a black screen. Measure rather than eyeball — the ALPHA line in the log "
+                        "a black screen. Measure rather than eyeball — with `-vipsim-dev` the ALPHA line in the log "
                         "gives the numbers.",
             },
             {
@@ -418,6 +418,18 @@ GROUPS = [
                         "than tall on a 16:9 screen, and its size was a fraction of the screen "
                         "whatever the distance. Peripheral severity ran backwards: severity 1 drew "
                         "the mildest loss.",
+            },
+            {
+                "id": "D13",
+                "title": "The sharp window never shows through",
+                "plat": ALL,
+                "do": "Pick a window with text. Set Vision Loss, Peripheral to its strongest, then "
+                      "Detail Loss, then Cataract. Look at the edges of the window each time.",
+                "expect": "No readable text outside the centre, up to the last pixel of the window. "
+                          "The desktop beside the window looks as it did before.",
+                "fail": "The filters averaged the window with its transparent surroundings and passed "
+                        "the average on as alpha, so the overlay was partly transparent over most of "
+                        "the window and the text behind it stayed readable.",
             },
         ],
     },
@@ -952,16 +964,18 @@ def render_markdown():
       "the faults here only existed in the archive.\n\n")
 
     w("## Before you start\n\n")
-    w("**The log is the instrument.** Every five seconds VIP-Sim writes a report to its player "
-      "log, in every build — you do not need developer mode for it.\n\n")
+    w("**The log is the instrument.** VIP-Sim writes what it captures and which effects run to its "
+      "player log, in every build — you do not need developer mode for it.\n\n")
     w("- Windows: `%USERPROFILE%\\AppData\\LocalLow\\Zefwih\\VIP-Sim\\Player.log`\n")
     w("- macOS: `~/Library/Logs/Zefwih/VIP-Sim/Player.log`\n")
     w("- Linux: `~/.config/unity3d/Zefwih/VIP-Sim/Player.log`\n\n")
     w("The F1 panel has **Copy diagnostics path**, which puts the folder on the clipboard.\n\n")
-    w("Three lines matter:\n\n")
+    w("Three lines matter. A release build logs the first two when they change. With `-vipsim-dev` "
+      "they repeat every five seconds, and an `ALPHA` line reports how much of the overlay is "
+      "transparent.\n\n")
     w("```\n")
-    w("[VipSimDiagnostics] CAPTURE 'Title' rect=(x,y,WxH) ... mode=WindowsGraphicsCapture\n")
-    w("[VipSimDiagnostics] ALPHA 1920x1080 mean=... transparent=76.7% ... | enabled(2): "
+    w("[VipSimDiagnostics] CAPTURE window 12 rect=(x,y,WxH) ... mode=WindowsGraphicsCapture\n")
+    w("[VipSimDiagnostics] ROWS list=shown paramsPanel=closed 18 listed, 2 shown on: ... | enabled(2): "
       "myDistortionMap(L),myFieldLoss(L)\n")
     w("[ConditionProfile] p1: applied 26 of 51 parameters\n")
     w("```\n\n")
@@ -972,11 +986,11 @@ def render_markdown():
     w("Four different faults produce the same sentence — *the effects do not work*. This is how "
       "to separate them before writing the report:\n\n")
     w("1. **No `CAPTURE` line in the log.** No window has been selected. Nothing is wrong.\n")
-    w("2. **`enabled(0)` in the `ALPHA` line.** No effect is switched on — the fault is in the "
-      "interface, not the simulation. Compare it with the `ROWS` line: if the list says a "
+    w("2. **`enabled(0)` in the `ROWS` line.** No effect is switched on — the fault is in the "
+      "interface, not the simulation. If the first half of the line says a "
       "symptom is on and `enabled` does not name it, the interface and the simulation "
       "disagree, and that disagreement is itself the bug.\n")
-    w("3. **Effects enabled, and `opaque` around 20–25%.** The overlay is drawing only its own "
+    w("3. **Effects enabled, and `opaque` around 20–25% in the `ALPHA` line (`-vipsim-dev`).** The overlay is drawing only its own "
       "panel: the captured image is empty. This is a capture fault — read `mode=` on the "
       "`CAPTURE` line and see C1.\n")
     w("4. **The whole screen washed grey or black.** An alpha fault in an effect shader; see "
@@ -1075,8 +1089,8 @@ def render_html():
     # ---- before you start
     w('<section class="panel">\n')
     w('  <h2>Before you start</h2>\n')
-    w('  <p><b>The log is the instrument.</b> Every five seconds VIP-Sim writes a report to its '
-      'player log, in every build — developer mode is not needed for it.</p>\n')
+    w('  <p><b>The log is the instrument.</b> VIP-Sim writes what it captures and which effects '
+      'run to its player log, in every build — developer mode is not needed for it.</p>\n')
     w('  <ul class="paths">\n')
     w('    <li><span>Windows</span><code>%USERPROFILE%\\AppData\\LocalLow\\Zefwih\\VIP-Sim\\Player.log</code></li>\n')
     w('    <li><span>macOS</span><code>~/Library/Logs/Zefwih/VIP-Sim/Player.log</code></li>\n')
@@ -1084,8 +1098,8 @@ def render_html():
     w('  </ul>\n')
     w('  <p>The F1 panel has <b>Copy diagnostics path</b>, which puts that folder on the '
       'clipboard. Three lines in the log matter:</p>\n')
-    w('  <pre><code>[VipSimDiagnostics] CAPTURE \'Title\' rect=(x,y,WxH) … <b>mode=WindowsGraphicsCapture</b>\n'
-      '[VipSimDiagnostics] ALPHA 1920x1080 mean=… <b>transparent=76.7%</b> … | <b>enabled(2)</b>: myDistortionMap(L),myFieldLoss(L)\n'
+    w('  <pre><code>[VipSimDiagnostics] CAPTURE window 12 rect=(x,y,WxH) … <b>mode=WindowsGraphicsCapture</b>\n'
+      '[VipSimDiagnostics] ROWS list=shown … 2 shown on: … | <b>enabled(2)</b>: myDistortionMap(L),myFieldLoss(L)\n'
       '[ConditionProfile] p1: <b>applied 26 of 51 parameters</b></code></pre>\n')
     w('  <p class="fineprint">Developer hotkeys — F6 screenshot, F7 reveal menus, F8 alpha '
       'probe, F10 overlay, F11 benchmark — need <code>-vipsim-dev</code> on the command line. '
@@ -1100,12 +1114,12 @@ def render_html():
     w('  <ol class="dx">\n')
     w('    <li><b>No <code>CAPTURE</code> line at all.</b> No window has been selected. Nothing '
       'is wrong.</li>\n')
-    w('    <li><b><code>enabled(0)</code> in the <code>ALPHA</code> line.</b> No effect is '
-      'switched on — the fault is in the interface, not the simulation. Compare it with the '
-      '<code>ROWS</code> line: if the list says a symptom is on and <code>enabled</code> does '
+    w('    <li><b><code>enabled(0)</code> in the <code>ROWS</code> line.</b> No effect is '
+      'switched on — the fault is in the interface, not the simulation. If the first half '
+      'of the line says a symptom is on and <code>enabled</code> does '
       'not name it, the interface and the simulation disagree, and that disagreement is '
       'itself the bug.</li>\n')
-    w('    <li><b>Effects enabled, <code>opaque</code> around 20–25%.</b> The overlay is drawing '
+    w('    <li><b>Effects enabled, <code>opaque</code> around 20–25% in the <code>ALPHA</code> line (<code>-vipsim-dev</code>).</b> The overlay is drawing '
       'only its own panel, so the captured image is empty. A capture fault: read <code>mode=</code> '
       'and go to C1.</li>\n')
     w('    <li><b>The whole screen washed grey or black.</b> An alpha fault in an effect shader. '

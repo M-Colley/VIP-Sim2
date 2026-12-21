@@ -1,12 +1,12 @@
 # VIP-Sim regression checklist
 
-Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 72 of them.
+Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 73 of them.
 
 Work through them on the packaged download rather than on a build made locally: two of the faults here only existed in the archive.
 
 ## Before you start
 
-**The log is the instrument.** Every five seconds VIP-Sim writes a report to its player log, in every build — you do not need developer mode for it.
+**The log is the instrument.** VIP-Sim writes what it captures and which effects run to its player log, in every build — you do not need developer mode for it.
 
 - Windows: `%USERPROFILE%\AppData\LocalLow\Zefwih\VIP-Sim\Player.log`
 - macOS: `~/Library/Logs/Zefwih/VIP-Sim/Player.log`
@@ -308,6 +308,14 @@ Read the ROWS line in the log alongside these — it names every effect that is 
 - **Do:** Switch on Vision Loss, Peripheral. Its parameter reads Radius, degrees, at 10. Look at the patch, then change the viewing distance in F1 → Display & text from 60 to 120 cm. Switch to Vision Loss, Central and do the same.
 - **Expect:** Both patches are round on a wide screen. Doubling the distance doubles the patch's size on screen, since one degree then covers twice as many pixels. Raising a profile's peripheral severity shrinks the clear area.
 - **Has failed as:** The overlay was stretched to the screen, so the patch was 1.8 times wider than tall on a 16:9 screen, and its size was a fraction of the screen whatever the distance. Peripheral severity ran backwards: severity 1 drew the mildest loss.
+
+### D13. The sharp window never shows through
+
+*All platforms*
+
+- **Do:** Pick a window with text. Set Vision Loss, Peripheral to its strongest, then Detail Loss, then Cataract. Look at the edges of the window each time.
+- **Expect:** No readable text outside the centre, up to the last pixel of the window. The desktop beside the window looks as it did before.
+- **Has failed as:** The filters averaged the window with its transparent surroundings and passed the average on as alpha, so the overlay was partly transparent over most of the window and the text behind it stayed readable.
 
 ## E — Toolbar, panels and accessibility
 

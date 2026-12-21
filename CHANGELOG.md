@@ -9,7 +9,10 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ### Fixed: simulation
 
-- **Effects no longer brighten the desktop around the captured window.** Floaters, bloom,
+- **Peripheral loss, detail loss, central loss and cataract cover the window completely.** The
+  sharp window behind the overlay shone through them: at full severity through 65 percent of its
+  area with peripheral loss and through 47 percent with detail loss.
+- **Effects no longer brighten the desktop around the captured window.** Blur, floaters, bloom,
   double vision, vortex, frost and flickering stars wrote colour into transparent pixels, which
   Windows adds to the desktop.
 - **Contrast** is computed on the colour itself. On partly transparent pixels it was computed on
@@ -44,8 +47,9 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   switching off ends the capture.
 - **Linux:** the captured picture is visible, the effect list appears once a source is chosen, F1
   has a button to choose another source, dialogs receive clicks, and the source picker waits for
-  the tutorial. The overlay follows changes of the display's resolution, and no test pattern shows
-  while VIP-Sim starts.
+  the tutorial. VIP-Sim keeps running while the picker is open, and a running source goes on until
+  the next one is picked. The overlay and its clickable area follow changes of the display's
+  resolution, and no test pattern shows while VIP-Sim starts.
 
 ### Fixed: privacy and policy
 
@@ -66,6 +70,8 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 - **`docs/policy.schema.json`** describes `policy.json` for editors and validation.
 - **`licenses/`** in every release, with the notices of MediaPipe, Unity's inference package,
   Json.NET and the fonts. `THIRD-PARTY-NOTICES.md` names eight components it had left out.
+- **A photosensitivity warning** in the first-run pages, the symptom reference and the documents.
+  `tools/measure_flicker.py` measures the visual aura against the flash limit of WCAG 2.3.1.
 - **`tools/sign-windows.ps1 -Thumbprint`** signs with a certificate on a hardware token.
 
 ### Changed

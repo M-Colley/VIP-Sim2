@@ -81,6 +81,10 @@ requirements. VIP-Sim writes `report.html`, `findings.csv` (for Jira or Azure De
 conditions and the method's limitations: use it alongside testing with people with vision
 impairments.
 
+### Photosensitivity
+
+The visual aura flickers 17.8 times per second. Leave it switched off if flickering images can trigger seizures in you or in anyone who watches the screen.
+
 ### Tutorial
 
 <p align="center">

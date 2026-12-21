@@ -81,6 +81,9 @@ jobs:
         # Every script and shader that exists twice, minus the exceptions the script lists.
         run: python3 tools/sync-shared.py --check
 
+      - name: The test list matches its generator
+        run: python3 tools/gen-testlist.py && git diff --exit-code docs/TESTING.md
+
       - name: Barracuda-era dependencies stay removed
         # UnitEye 1.1 uses com.unity.ai.inference. Barracuda and the Inference
         # Engine both register an .onnx importer and cannot coexist.

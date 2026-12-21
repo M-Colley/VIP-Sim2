@@ -109,6 +109,13 @@ accessibility backlog.
   flickering specks, visual aura. Suppressing that motion would remove the symptom being
   simulated, so the honest answer is to leave those effects switched off rather than to
   damp them.
+- **The visual aura flickers.** It draws a new field of fine noise 17.8 times per second, a rate that
+  can trigger photosensitive seizures. `tools/measure_flicker.py` measured the noise at 60 cm on a
+  53 cm wide Full HD screen. Its grain is 0.025 degrees, and the 95th percentile of the luminance
+  change between two fields is 0.08. WCAG 2.3.1 exempts such a fine, balanced pattern (grain below
+  0.1 degrees, change below 0.1). The exemption is no medical clearance. People with photosensitive
+  epilepsy should leave the visual aura switched off, and nobody should show it to an audience without
+  announcing it.
 - **Not tested with users.** Everything here was measured or verified on screen by the
   developer. No testing with disabled users has been done on VIP-Sim's own interface, and
   that is the difference between "meets the checks" and "actually works".

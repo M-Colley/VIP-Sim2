@@ -14,6 +14,7 @@ OUT=$3
 
 command -v wixl >/dev/null      || { echo "wixl is not installed (apt install wixl)"; exit 1; }
 command -v wixl-heat >/dev/null || { echo "wixl-heat is not installed (apt install wixl)"; exit 1; }
+command -v msiinfo >/dev/null    || { echo "msiinfo is not installed (apt install msitools)"; exit 1; }
 [ -f "$SRC/VIP-Sim.exe" ]       || { echo "no VIP-Sim.exe in $SRC"; exit 1; }
 # Windows Installer compares three numeric fields and ignores the rest, so a suffix such as
 # -rc1 would make a release candidate and its release the same version.
