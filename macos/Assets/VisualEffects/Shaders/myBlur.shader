@@ -91,6 +91,19 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			color.a = tex2D(_MainTex, UnityStereoScreenSpaceUVAdjust(uv, _MainTex_ST)).a;
 			return color;
 		}
+
+		sampler2D _Sharp;
+		float4 _Sharp_TexelSize;
+
+		// The half-resolution blur at full size again, with the alpha of the original image.
+		half4 fragEnlarge(v2f_img i) : SV_Target
+		{
+			float2 uv = i.uv;
+			#if UNITY_UV_STARTS_AT_TOP
+			if (_Sharp_TexelSize.y < 0) uv.y = 1 - uv.y;
+			#endif
+			return half4(tex2D(_MainTex, i.uv).rgb, tex2D(_Sharp, uv).a);
+		}
 	ENDCG
 
 
@@ -116,6 +129,16 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			CGPROGRAM
 			#pragma vertex vertBlurHorizontal
 			#pragma fragment fragBlur
+			ENDCG
+		}
+
+		// Pass 2: Enlarge the half-resolution result
+		Pass{
+			ZTest Always
+			Cull Off
+			CGPROGRAM
+			#pragma vertex vert_img
+			#pragma fragment fragEnlarge
 			ENDCG
 		}
 

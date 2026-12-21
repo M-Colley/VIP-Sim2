@@ -29,6 +29,7 @@ Shader "Hidden/VisSim/myInpainter2"
 			half4 _MainTex_ST;
 			sampler2D _Overlay;
 			half4 _Overlay_ST;
+			float4 _OverlayScale;
 			half _MouseX, _MouseY;
 			float _ViewDist_m;
 
@@ -66,7 +67,9 @@ Shader "Hidden/VisSim/myInpainter2"
 				// fetch sample from degradation map
 				float2 offset = float2(unity_CameraProjection[0][2] / _ViewDist_m, unity_CameraProjection[1][2] / _ViewDist_m); // offset due to left/right eye projection [NB: pretty sure this is a really stupid hack, but it is better than nothing...]
 				float2 mouseOffset = (half2(0.5, 0.5) - half2(_MouseX, _MouseY)); // map 0-1 (min/max of screen) to -.5 to +.5
-				float4 nearestVals = tex2D(_Overlay, (i.uv[0].xy - mouseOffset) + offset); //0.13
+				// Scaled like the field loss (myFieldLoss.shader), so the filled area is the blind one.
+				float2 scale = max(_OverlayScale.xy, 1e-3);
+				float4 nearestVals = tex2D(_Overlay, (i.uv[0].xy - 0.5 - mouseOffset) / scale + 0.5 + offset);
 				//float w = 1.0 - saturate(degradation.x*rgb2grey.x + degradation.y*rgb2grey.y + degradation.z*rgb2grey.z);
 
 				// debugging
@@ -81,10 +84,12 @@ Shader "Hidden/VisSim/myInpainter2"
 					# endif
 
 					//return nearestVals;
-					float4 a = tex2D(_MainTex, float2(i.uv[0].x - nearestVals.x, i.uv[0].y));
-					float4 b = tex2D(_MainTex, float2(i.uv[0].x + nearestVals.y, i.uv[0].y));
-					float4 c = tex2D(_MainTex, float2(i.uv[0].x, i.uv[0].y - nearestVals.z));
-					float4 d = tex2D(_MainTex, float2(i.uv[0].x, i.uv[0].y + nearestVals.w));
+					// The map holds distances within itself; on screen they shrink with it.
+					float4 reach = nearestVals * float4(scale.x, scale.x, scale.y, scale.y);
+					float4 a = tex2D(_MainTex, float2(i.uv[0].x - reach.x, i.uv[0].y));
+					float4 b = tex2D(_MainTex, float2(i.uv[0].x + reach.y, i.uv[0].y));
+					float4 c = tex2D(_MainTex, float2(i.uv[0].x, i.uv[0].y - reach.z));
+					float4 d = tex2D(_MainTex, float2(i.uv[0].x, i.uv[0].y + reach.w));
 
 
 					// could be done 'offline' once, and loaded in

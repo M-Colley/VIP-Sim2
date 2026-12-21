@@ -74,6 +74,8 @@ namespace VisSim
 
         private Color[] floaterPixels;
         private bool overlayRegenerationQueued;
+        private float regenerateAt;
+        private const float RegenerationDelaySeconds = 0.15f;
 
         // cellular automata (Game of Life) params
 
@@ -148,6 +150,10 @@ namespace VisSim
                 return;
             }
 
+            // Once the value rests. A dragged slider changes every frame, and each rebuild takes
+            // long enough at high densities to stall the interface.
+            if (Time.unscaledTime < regenerateAt) return;
+
             overlayRegenerationQueued = false;
             generateOverlayTexture();
         }
@@ -155,6 +161,7 @@ namespace VisSim
         private void RequestOverlayRegeneration()
         {
             overlayRegenerationQueued = true;
+            regenerateAt = Time.unscaledTime + RegenerationDelaySeconds;
         }
 
         // Called by camera to apply image effect

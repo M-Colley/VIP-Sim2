@@ -77,12 +77,13 @@ Shader "Hidden/VisSim/myBloom"
         	#if UNITY_UV_STARTS_AT_TOP
 			
 			fixed4 color = tex2D(_MainTex, i.uv2);
-			return color + tex2D(_Bloom, i.uv);
+			// RGB only. Added into alpha, the glow raised it above 1 in HDR targets.
+			return fixed4(color.rgb + tex2D(_Bloom, i.uv).rgb * saturate(color.a), color.a);
 			
 			#else
 
 			fixed4 color = tex2D(_MainTex, i.uv);
-			return color + tex2D(_Bloom, i.uv);
+			return fixed4(color.rgb + tex2D(_Bloom, i.uv).rgb * saturate(color.a), color.a);
 						
 			#endif
 		} 

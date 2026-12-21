@@ -57,8 +57,10 @@ public static class ProfileBinder
                    LegacyFields = new[] { "maxCPD" }, FromLegacy = VisSim.myBlur.LogMarFromMaxCPD, Fields = F() },
 
         new Bind { Filter = "bcg", EffectObject = "Contrast Sensitivity",
+                   // Percent, and negative is a loss: severity is the share of contrast lost.
+                   // The range was 0 to 1, a gain of one percent at the most.
                    Get = s => s.myBrightnessContrastGamma, SeverityField = "Contrast",
-                   SevMin = 0f, SevMax = 1f,
+                   SevMin = 0f, SevMax = -100f,
                    Fields = F("brightness", "Brightness", "contrast", "Contrast", "gamma", "Gamma") },
 
         new Bind { Filter = "cvd", EffectObject = "Color vision deficiency", Get = s => s.myRecolour,
@@ -94,7 +96,7 @@ public static class ProfileBinder
                    Fields = F("axis", "direction_deg") },
 
         new Bind { Filter = "teichopsia", EffectObject = "Teichopsia", Get = s => s.myTeichopsia,
-                   SeverityField = "Strength", SevMin = 0f, SevMax = 1.5f, Fields = F() },
+                   SeverityField = "Strength", SevMin = 0f, SevMax = 1f, Fields = F() },
 
         new Bind { Filter = "bloom", EffectObject = "Glare Vision/photophobia", Get = s => s.myBloom,
                    SeverityField = "intensity", SevMin = 0f, SevMax = 1.5f,
@@ -102,7 +104,7 @@ public static class ProfileBinder
                               "blur_size", "blurSize") },
 
         new Bind { Filter = "floaters", EffectObject = "Retinopathy", Get = s => s.myFloaters,
-                   SeverityField = "intensity", SevMin = 0f, SevMax = 2f,
+                   SeverityField = "intensity", SevMin = 0f, SevMax = 1f,
                    Fields = F("floater_size", "floaterSize", "center", "center",
                               "n_floaters", "floaterDensity") },
 

@@ -56,7 +56,9 @@ Shader "Hidden/VisSim/BasicShader"
                     // Alpha from the undisplaced sample: the ghost is a copy of the same
                     // content, so letting it widen the alpha would grow the overlay past
                     // the region it is supposed to cover.
-                    return half4(rgb, base.a);
+                    // Colour is weighted by it too, or the ghost would still add its light
+                    // to the desktop beside the window.
+                    return half4(rgb * saturate(base.a), base.a);
                 }
 
             ENDCG

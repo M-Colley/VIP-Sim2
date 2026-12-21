@@ -133,18 +133,15 @@ namespace VisSim
         {
             if (useComputeShader && SystemInfo.supportsComputeShaders)
             {
-                Debug.Log("Compute shader is supported");
-
-                // make a low-res copy to work from
-                Texture2D _scotomaTexture = Instantiate(scotomaTexture);
-                TextureScale.Bilinear(_scotomaTexture, 256, 256);
+                // Low resolution to work from. The blit below scales, on the GPU.
+                const int size = 256;
 
                 shader = inpainterA;
                 int kernelIndex = shader.FindKernel("CSMain");
 
                 // generate texture
                 // TODO -- only do this if/when scotomaTexture changes
-                _inpainterTexture = new RenderTexture(_scotomaTexture.width, _scotomaTexture.height, 32); // Create a new texture RGB24 (24 bit without alpha) and no mipmaps
+                _inpainterTexture = new RenderTexture(size, size, 0);
                 _inpainterTexture.enableRandomWrite = true;
                 _inpainterTexture.Create();
                 Graphics.Blit(scotomaTexture, _inpainterTexture);
@@ -153,7 +150,7 @@ namespace VisSim
                 shader.SetTexture(kernelIndex, "Result", _inpainterTexture);
                 // Thread groups, not pixels: the kernels are numthreads(8,8,1), so passing the
                 // pixel counts launched 64 times the work.
-                shader.Dispatch(kernelIndex, (_scotomaTexture.width + 7) / 8, (_scotomaTexture.height + 7) / 8, 1);
+                shader.Dispatch(kernelIndex, (size + 7) / 8, (size + 7) / 8, 1);
 
                 ReplaceInpainterTexture(new Texture2D(_inpainterTexture.width, _inpainterTexture.height, TextureFormat.ARGB32, false)); // Create a new texture RGB24 (24 bit without alpha) and no mipmaps
                 var prevActive = RenderTexture.active;
@@ -162,10 +159,8 @@ namespace VisSim
                 inpainterTexture.Apply(false); // actually apply all SetPixels, don't recalculate mip levels
                 RenderTexture.active = prevActive;
 
-                // Local low-res clone; nothing else references it. NB: _inpainterTexture
-                // is deliberately NOT released here -- compute() runs straight after and
-                // uses it as its compute target. It is released at the end of compute().
-                DestroyImmediate(_scotomaTexture);
+                // _inpainterTexture is not released here: compute() runs straight after, uses
+                // it as its compute target and releases it.
             } else
             {
                 //Debug.Log("Compute shader is NOT supported");
@@ -317,6 +312,11 @@ namespace VisSim
             //Graphics.Blit(_inpainterTexture, destination);
 
             // simple mode
+            Vector4 scale = useFieldTexture && fieldLossHandle != null
+                ? (Vector4)myFieldLoss.OverlayScaleFor(fieldLossHandle.radius_deg, ViewingGeometry.PixelsPerDegree,
+                                                       source.width, source.height)
+                : new Vector4(1f, 1f, 1f, 1f);
+            Material.SetVector("_OverlayScale", scale);
             Graphics.Blit(source, destination, Material);
         }
 		

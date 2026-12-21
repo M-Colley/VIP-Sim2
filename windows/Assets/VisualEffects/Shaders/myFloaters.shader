@@ -94,7 +94,8 @@ Shader "Hidden/VisSim/myFloaters"
 			// white -- screen blend on RGB only; alpha is the compositing channel and
 			// this used to drive it towards 1, making the whole overlay opaque.
 			half4 color = tex2D(_MainTex, i.uv[1]);
-			half3 rgb = 1 - (1 - (tex2D(_Overlay, t).rgb * _Intensity)) * (1 - color.rgb);
+			// Weighted by alpha: light on a transparent pixel would show on the desktop.
+			half3 rgb = 1 - (1 - (tex2D(_Overlay, t).rgb * _Intensity * saturate(color.a))) * (1 - color.rgb);
 			return half4(rgb, color.a);
 		}
 

@@ -141,11 +141,15 @@ Shader "Hidden/VortexEffect"
                     
                     if (dist < _InnerCircleRadius)
                     {
-                        // Set color to grey
-                        fixed4 greyColor = fixed4(0.5, 0.5, 0.5, 1.0);
+                        // Grey, with the pixel's own alpha: opaque grey was painted over the
+                        // desktop beside the simulated window.
+                        fixed4 greyColor = fixed4((fixed3)(0.5 * saturate(outerColor.a)), outerColor.a);
     
                         // Calculate fade factor
-                        float fade = smoothstep(_InnerCircleRadius - _FadeWidth, _InnerCircleRadius, dist);
+                        // The fade is never wider than the circle. With a small circle it
+                        // started below zero, and even the centre stayed almost clear.
+                        float fadeWidth = max(min(_FadeWidth, _InnerCircleRadius), 1e-5);
+                        float fade = smoothstep(_InnerCircleRadius - fadeWidth, _InnerCircleRadius, dist);
     
                         // Interpolate between grey and original color based on fade factor
                         //fixed4 outerColor = tex2D(_MainTex, uv);

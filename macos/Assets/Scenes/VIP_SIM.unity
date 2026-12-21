@@ -9185,6 +9185,7 @@ GameObject:
   - component: {fileID: 858823457}
   - component: {fileID: 858823455}
   - component: {fileID: 858823456}
+  - component: {fileID: 858823461}
   - component: {fileID: 858823472}
   - component: {fileID: 858823471}
   - component: {fileID: 858823470}
@@ -9195,7 +9196,6 @@ GameObject:
   - component: {fileID: 858823465}
   - component: {fileID: 858823464}
   - component: {fileID: 858823462}
-  - component: {fileID: 858823461}
   - component: {fileID: 858823460}
   - component: {fileID: 858823459}
   - component: {fileID: 858823458}
@@ -9626,7 +9626,7 @@ MonoBehaviour:
   starShader: {fileID: 4800000, guid: 52642aab2b7a9f94787ac817844a8a67, type: 3}
   numCoordinates: 15
   radius: 0.5
-  starRadius: 0.001
+  starRadius: 0.0025
   fadeInDuration: 0
   fadeOutDuration: 2
 --- !u!114 &858823477

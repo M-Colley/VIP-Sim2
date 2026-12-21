@@ -53,9 +53,13 @@ Shader "Hidden/DoubleVision"
                 fixed4 colRight = tex2D(_MainTex, uvRight);
 
                 // Combine the two displaced images
-                fixed4 combinedColor = 0.5 * (colLeft + colRight);
+                fixed3 rgb = 0.5 * (colLeft.rgb + colRight.rgb);
 
-                return combinedColor;
+                // Alpha from the undisplaced pixel, and colour only where there is any. The
+                // average made a band as wide as the displacement half transparent at both
+                // sides of the simulated window.
+                fixed alpha = tex2D(_MainTex, uv).a;
+                return fixed4(rgb * saturate(alpha), alpha);
             }
             ENDCG
         }

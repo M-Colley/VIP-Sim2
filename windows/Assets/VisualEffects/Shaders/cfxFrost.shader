@@ -24,8 +24,9 @@ Shader "Hidden/VisSim/cfxFrost"
             half4 color = tex2D(_MainTex, uv);
             float n = tex2D(_NoiseTex, uv * 20.0).r;  // Sample precomputed noise texture
 
-            float dx = -0.005 + (n - 0.008 * floor(n / 0.008));
-            float dy = -0.006 + (n - 0.01 * floor(n / 0.01));
+            // Centred on zero, or the frosting shifts the whole image as well.
+            float dx = -0.004 + (n - 0.008 * floor(n / 0.008));
+            float dy = -0.005 + (n - 0.01 * floor(n / 0.01));
 
             half4 frosted = tex2D(_MainTex, uv + float2(dx, dy) * _Scale);
             return frosted;
@@ -37,8 +38,9 @@ Shader "Hidden/VisSim/cfxFrost"
             half4 color = tex2D(_MainTex, uv);
             float n = tex2D(_NoiseTex, uv * 20.0).r;  // Sample precomputed noise texture
 
-            float dx = -0.005 + (n - 0.008 * floor(n / 0.008));
-            float dy = -0.006 + (n - 0.01 * floor(n / 0.01));
+            // Centred on zero, or the frosting shifts the whole image as well.
+            float dx = -0.004 + (n - 0.008 * floor(n / 0.008));
+            float dy = -0.005 + (n - 0.01 * floor(n / 0.01));
 
             half4 frosted = tex2D(_MainTex, uv + float2(dx, dy) * _Scale);
 

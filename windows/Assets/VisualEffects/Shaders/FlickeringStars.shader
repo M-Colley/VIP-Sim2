@@ -45,6 +45,7 @@
             };
 
             sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
             float _Radius;
             float _StarRadius;
             float _Fade;
@@ -77,6 +78,7 @@
 
                 float2 uv = i.uv;
                 float4 color = tex2D(_MainTex, uv);
+                float aspect = abs(_MainTex_TexelSize.y) / _MainTex_TexelSize.x;
 
                 // Check distances to all coordinates
                 float2 coords[15] = {
@@ -100,22 +102,16 @@
 
                 for (int j = 0; j < 15; j++)
                 {
-                    float distance = length(uv - coords[j]);
+                    // Radii are in frame heights, so a speck is round on any screen.
+                    float distance = length((uv - coords[j]) * float2(aspect, 1.0));
                     if (distance < starRadii[j])
                     {
-                        float4 blurredColor = float4(0, 0, 0, 0);
-                        // 5x5 taps: dividing by 16 brightened every star by 1.56x and clipped.
-                        float blurSamples = 25;
-                        float blurRadius = 0.005;
-                        for (int x = -2; x <= 2; x++)
-                        {
-                            for (int y = -2; y <= 2; y++)
-                            {
-                                blurredColor += tex2D(_MainTex, uv + float2(x, y) * blurRadius);
-                            }
-                        }
-                        blurredColor /= blurSamples;
-                        color = lerp(color, blurredColor, fades[j]);
+                        // A point of light with a soft edge. This blended in a local blur, which
+                        // on any even background is the background, so nothing was visible.
+                        // White is weighted by alpha: light on a transparent pixel would show on
+                        // the desktop beside the window.
+                        float strength = fades[j] * (1.0 - smoothstep(0.5 * starRadii[j], starRadii[j], distance));
+                        color.rgb = lerp(color.rgb, saturate(color.a).xxx, strength);
                     }
                 }
 
