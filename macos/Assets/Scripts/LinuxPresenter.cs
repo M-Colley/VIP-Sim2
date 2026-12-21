@@ -279,6 +279,9 @@ public class LinuxPresenter : MonoBehaviour
     {
         if (!_open) return;
 
+        // Hosted, the window follows the display. Otherwise the size is the shared segment's.
+        if (_hosted) { _w = Screen.width; _h = Screen.height; }
+
         // Publish the rectangle the user must be able to click.
         //
         // This is load-bearing on Linux in a way it is not elsewhere. When the player runs

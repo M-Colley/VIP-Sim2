@@ -191,7 +191,7 @@ public class VipSimDiagnostics : MonoBehaviour
                                    $"screen {Screen.width}x{Screen.height}):\n");
         var corners = new Vector3[4];
         foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var rt = b.transform as RectTransform;
             if (rt == null) continue;
@@ -342,8 +342,7 @@ public class VipSimDiagnostics : MonoBehaviour
         // fault that gets reported as "Enable is on and no symptoms are shown".
         if (_effectMenu == null)
         {
-            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include,
-                                                           FindObjectsSortMode.None))
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include))
             {
                 if (t.name != "VerticalMenu") continue;
                 _effectMenu = t;

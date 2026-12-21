@@ -66,23 +66,22 @@ public class LinuxCapture : MonoBehaviour
     /// <summary>
     /// Ask the compositor for a source. This opens the portal's own picker, so it must be
     /// triggered by something the user did -- a button, not startup.
+    ///
+    /// Asking again replaces the source. The running one goes on until the user has picked
+    /// the next, and stays if they cancel.
+    ///
+    /// Off the main thread, because the call returns only when the user has answered. The
+    /// picker is a window behind this overlay, and a player that stands still cannot tell the
+    /// presenter to let clicks through to it.
     /// </summary>
     public static void RequestSource()
     {
-        if (_instance == null || !_instance._available) return;
-        int rc = vipsim_capture_start();
-        if (rc != 0) Debug.LogWarning($"[LinuxCapture] capture request failed ({rc}): {Message}");
-    }
-
-    /// <summary>Ask again: another source, or a first one after the picker was cancelled.</summary>
-    public static void ChooseSource()
-    {
-        if (_instance == null || !_instance._available) return;
+        if (_instance == null || !_instance._available || _request != null) return;
         _instance._requested = true;
-        vipsim_capture_stop();
-        RequestSource();
+        _request = System.Threading.Tasks.Task.Run(() => vipsim_capture_start());
     }
 
+    private static System.Threading.Tasks.Task<int> _request;
     private bool _requested;
 
     private void Awake() => _instance = this;
@@ -123,13 +122,23 @@ public class LinuxCapture : MonoBehaviour
         // what the tool does, so it waits for that to close.
         if (!_requested && !FirstRunTutorial.IsOpenOrDue)
         {
-            _requested = true;
             Debug.Log("[LinuxCapture] asking the compositor for a source -- on Wayland its " +
                       "picker replaces VIP-Sim's window list.");
             RequestSource();
         }
 
-        if ((State)vipsim_capture_state() != State.Streaming) return;
+        if (_request != null && _request.IsCompleted)
+        {
+            if (_request.IsFaulted || _request.Result != 0)
+                Debug.LogWarning($"[LinuxCapture] no new source: {_request.Exception?.Message ?? Message}");
+            _request = null;
+        }
+
+        if ((State)vipsim_capture_state() != State.Streaming)
+        {
+            ReleaseFrame();   // or the last picture stays on the screen
+            return;
+        }
         if (vipsim_capture_frame_size(out int w, out int h) != 0 || w <= 0 || h <= 0) return;
 
         if (Texture == null || Texture.width != w || Texture.height != h)
@@ -160,7 +169,14 @@ public class LinuxCapture : MonoBehaviour
 
     private void OnDisable()
     {
-        if (_available) vipsim_capture_stop();
+        // Not while the picker is open: the request uses the same session on its own thread,
+        // and the portal closes it when this process ends.
+        if (_available && _request == null) vipsim_capture_stop();
+        ReleaseFrame();
+    }
+
+    private void ReleaseFrame()
+    {
         if (_pin.IsAllocated) _pin.Free();
         _staging = null;
         if (Texture != null) { Destroy(Texture); Texture = null; }

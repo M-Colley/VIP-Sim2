@@ -442,8 +442,7 @@ public static class ProfileBinder
             // the Load button works throughout. So a profile loaded before the list was ever
             // shown updated no rows at all, and the list appeared later still saying nothing
             // was on.
-            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,
-                                                                              FindObjectsSortMode.None))
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
             {
                 if (t.name != "VerticalMenu") continue;
                 _menu = t;

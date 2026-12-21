@@ -419,7 +419,11 @@ public class SymptomInfo : MonoBehaviour
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
         if (GUILayout.Button("Choose what to capture", VipSimSkin.Primary, GUILayout.Height(bh),
                              GUILayout.ExpandWidth(false)))
-            LinuxCapture.ChooseSource();
+        {
+            // This panel covers the screen, and the picker opens behind it.
+            LinuxCapture.RequestSource();
+            Close();
+        }
         GUILayout.Space(14 * s);
 #endif
         GUILayout.Label("WHICH SCREEN", VipSimSkin.Heading);
@@ -787,6 +791,7 @@ public class SymptomInfo : MonoBehaviour
                  "Small flickering points of light."),
         Entry.Of("Visual Aura", "teichopsia",
                  "A shimmering, often geometric disturbance that expands across the field. " +
-                 "Associated with migraine."),
+                 "Associated with migraine. " +
+                 "It flickers quickly: leave it off if flickering images can trigger seizures."),
     };
 }

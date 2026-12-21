@@ -117,7 +117,7 @@ public class VipSimAccessibility : MonoBehaviour
         _appliedScale = scale;
 
         int touched = 0;
-        foreach (var cs in FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var cs in FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include))
         {
             if (cs == null) continue;
 
@@ -200,7 +200,7 @@ public class VipSimAccessibility : MonoBehaviour
         _nextRebuild = Time.unscaledTime + 0.5f;
 
         _order.Clear();
-        foreach (var s in FindObjectsByType<Selectable>(FindObjectsSortMode.None))
+        foreach (var s in FindObjectsByType<Selectable>())
         {
             if (s == null || !s.gameObject.activeInHierarchy || !s.IsInteractable()) continue;
             if (s.navigation.mode == Navigation.Mode.None) continue;

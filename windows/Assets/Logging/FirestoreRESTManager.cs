@@ -106,7 +106,7 @@ public class FirestoreRESTManager : MonoBehaviour
         if (!enableSessionQuestionnaire) return;
 
         sessionData.ActivePrograms.Add(new ProgramActivity(programName, DateTime.UtcNow.ToString("o")));
-        Debug.Log($"Program {programName} clicked at {DateTime.UtcNow}");
+        Debug.Log($"Program clicked at {DateTime.UtcNow}");   // no title: users send this log in
     }
 
     public void OnButtonClick(string buttonType)

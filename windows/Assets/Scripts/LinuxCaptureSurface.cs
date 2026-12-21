@@ -138,7 +138,7 @@ public class LinuxCaptureSurface : MonoBehaviour
     private static Camera PresentingCamera()
     {
         Camera best = null;
-        foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+        foreach (var c in FindObjectsByType<Camera>())
         {
             if (!c.isActiveAndEnabled || c.targetTexture != null) continue;
             if (best == null || c.depth > best.depth) best = c;

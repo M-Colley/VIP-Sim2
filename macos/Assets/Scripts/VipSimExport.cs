@@ -252,7 +252,7 @@ public class VipSimExport : MonoBehaviour
 // OverlayScreen exists. Keying on the BUILD TARGET is what keeps the two projects apart.
 #if UNITY_STANDALONE_WIN
         foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var win = t.window;
             if (win == null || win.width <= 0 || win.height <= 0 || win.isMinimized) continue;
@@ -281,8 +281,7 @@ public class VipSimExport : MonoBehaviour
         // name. Camera.main is not it -- nothing in this scene carries the MainCamera tag,
         // which is why the diagnostics line prints an empty orthographic size.
         Camera best = null;
-        foreach (var c in FindObjectsByType<Camera>(FindObjectsInactive.Exclude,
-                                                    FindObjectsSortMode.None))
+        foreach (var c in FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
         {
             if (!c.enabled) continue;
             if (c.name == "LeftEye") return c;
@@ -296,7 +295,7 @@ public class VipSimExport : MonoBehaviour
     {
 #if UNITY_STANDALONE_WIN
         foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var win = t.window;
             if (win == null || win.width <= 0 || win.height <= 0 || win.isMinimized) continue;

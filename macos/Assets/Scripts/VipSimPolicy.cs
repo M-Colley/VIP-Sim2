@@ -57,15 +57,36 @@ public static class VipSimPolicy
         }
     }
 
+    /// <summary>
+    /// File.Exists also says no when the folder may not be read. That is a policy nobody can
+    /// check, which closes everything, and no permission to bring another one.
+    /// </summary>
+    private static bool IsAbsent(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static void Load()
     {
         _current = new PolicyDocument();
         // The machine's policy wins over the command line, or any user could replace it.
         string path = DefaultPath();
-        if (!File.Exists(path)) path = Arg("--policy") ?? path;
+        if (IsAbsent(path)) path = Arg("--policy") ?? path;
         else if (Arg("--policy") != null)
             Debug.LogWarning($"[VipSimPolicy] --policy ignored: {path} applies on this machine.");
-        if (!File.Exists(path))
+        if (IsAbsent(path))
         {
             if (Arg("--policy") != null)
                 Debug.LogWarning($"[VipSimPolicy] --policy {path}: file not found; no policy applies.");
