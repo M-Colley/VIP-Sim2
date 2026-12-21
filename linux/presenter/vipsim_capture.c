@@ -67,6 +67,7 @@ static struct {
 
     uint32_t         source_types;     // what the portal says this desktop can share
     bool             opaque_format;    // negotiated format has padding where alpha would be
+    bool             red_first;        // negotiated format is RGBA/RGBx, not BGRA/BGRx
 
     pthread_mutex_t  lock;
     uint8_t         *frame;            // BGRA, width*height*4
@@ -134,6 +135,8 @@ static void on_stream_param_changed(void *data, uint32_t id, const struct spa_po
     // perfectly good capture.
     C.opaque_format = (info.info.raw.format == SPA_VIDEO_FORMAT_BGRx ||
                        info.info.raw.format == SPA_VIDEO_FORMAT_RGBx);
+    C.red_first = (info.info.raw.format == SPA_VIDEO_FORMAT_RGBA ||
+                   info.info.raw.format == SPA_VIDEO_FORMAT_RGBx);
 
     set_state(VIPSIM_STREAMING, "streaming %ux%u, format %s", C.width, C.height,
               spa_debug_type_find_short_name(spa_type_video_format, info.info.raw.format));
@@ -298,16 +301,20 @@ static bool start_pipewire(int fd, uint32_t node_id)
                         rmin = SPA_FRACTION(0, 1),
                         rmax = SPA_FRACTION(240, 1);
 
-    // BGRA matches what the presenter and Unity both want, so ask for it first.
+    // BGRA matches what the presenter and Unity both want, so ask for it first. The first
+    // entry is only the default and PipeWire's filter skips it, so it stands here twice: with
+    // it once, BGRA was never on offer.
     const struct spa_pod *params[1];
     params[0] = spa_pod_builder_add_object(&b,
         SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
         SPA_FORMAT_mediaType,       SPA_POD_Id(SPA_MEDIA_TYPE_video),
         SPA_FORMAT_mediaSubtype,    SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-        SPA_FORMAT_VIDEO_format,    SPA_POD_CHOICE_ENUM_Id(3,
+        SPA_FORMAT_VIDEO_format,    SPA_POD_CHOICE_ENUM_Id(5,
                                         SPA_VIDEO_FORMAT_BGRA,
+                                        SPA_VIDEO_FORMAT_BGRA,
+                                        SPA_VIDEO_FORMAT_BGRx,
                                         SPA_VIDEO_FORMAT_RGBA,
-                                        SPA_VIDEO_FORMAT_BGRx),
+                                        SPA_VIDEO_FORMAT_RGBx),
         SPA_FORMAT_VIDEO_size,      SPA_POD_CHOICE_RANGE_Rectangle(&def, &min, &max),
         SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&rdef, &rmin, &rmax));
 
@@ -595,6 +602,17 @@ EXPORT unsigned vipsim_capture_copy_frame(void *dst, int dst_stride, int w, int 
         for (uint32_t y = 0; y < C.height; y++)
             memcpy((char *)dst + (size_t)y * (size_t)dst_stride,
                    C.frame + (size_t)y * row, row);
+
+        // The caller's texture is BGRA, so a source that delivers red first showed red and
+        // blue exchanged.
+        if (C.red_first) {
+            for (uint32_t y = 0; y < C.height; y++) {
+                unsigned char *d = (unsigned char *)dst + (size_t)y * (size_t)dst_stride;
+                for (uint32_t x = 0; x < C.width; x++, d += 4) {
+                    unsigned char red = d[0]; d[0] = d[2]; d[2] = red;
+                }
+            }
+        }
 
         // A captured screen is opaque. Say so in the bytes.
         //

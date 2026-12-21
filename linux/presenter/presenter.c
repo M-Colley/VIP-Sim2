@@ -267,6 +267,10 @@ static void present(void)
         copy_host((uint32_t *)b->data, g_width, g_height);
     } else if (g_prod && !g_force_test_pattern) {
         copy_producer((uint32_t *)b->data, g_width, g_height);
+    } else if (g_host_mode && !g_force_test_pattern) {
+        // The player has not drawn yet: transparent. Users saw the test pattern over their
+        // whole desktop while the player started.
+        memset(b->data, 0, (size_t)g_width * (size_t)g_height * 4);
     } else {
         draw_test_pattern((uint32_t *)b->data, g_width, g_height);
     }
