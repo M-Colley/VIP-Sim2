@@ -45,6 +45,11 @@ check_scripts() {
 check_scripts "$WIN_BUILD/VIP-Sim_Data" uWindowCapture.Runtime
 check_scripts "$MAC_BUILD/VIP-Sim.app/Contents/Resources/Data"
 
+# Emptied, so an archive of an earlier version cannot end up in this release. Only a folder
+# this script has filled before: a mistyped argument deleted whatever it named.
+if [ -d "$OUT" ] && [ -n "$(ls -A "$OUT")" ] && [ ! -f "$OUT/SHA256SUMS.txt" ]; then
+    echo "$OUT is not empty and holds no earlier release; choose another folder"; exit 1
+fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 # Absolute from here on: the archives are written from inside the staging folders.
 OUT=$(cd "$OUT" && pwd)
@@ -61,7 +66,14 @@ rm -rf "$STAGE/win/"*_BurstDebugInformation_DoNotShip "$STAGE/win/"*_BackUpThisF
 cp "$ROOT/docs/WINDOWS_README.md"   "$STAGE/win/READ-ME-FIRST.md"
 cp "$ROOT/docs/ACCESSIBILITY.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" \
    "$ROOT/THIRD-PARTY-NOTICES.md" "$STAGE/win/"
+cp -r "$ROOT/licenses" "$STAGE/win/"
 ( cd "$STAGE/win" && zip -q -r -y "$OUT/VIP-Sim-Windows-x64.zip" . )
+# The same files as an installer, for software deployment.
+if command -v wixl >/dev/null; then
+    bash "$ROOT/tools/windows-msi.sh" "$STAGE/win" "$VERSION" "$OUT/VIP-Sim-Windows-x64.msi"
+else
+    echo "no MSI: install wixl and msitools"
+fi
 
 # ---- macOS: the bundle, the documents, and the script that repairs what a copy cannot carry.
 mkdir -p "$STAGE/mac"
@@ -70,6 +82,7 @@ cp "$ROOT/docs/MACOS_README.md"     "$STAGE/mac/READ-ME-FIRST.md"
 cp "$ROOT/tools/macos-setup.sh"     "$STAGE/mac/setup.sh"
 cp "$ROOT/docs/ACCESSIBILITY.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" \
    "$ROOT/THIRD-PARTY-NOTICES.md" "$STAGE/mac/"
+cp -r "$ROOT/licenses" "$STAGE/mac/"
 chmod +x "$STAGE/mac/VIP-Sim.app/Contents/MacOS/VIP-Sim" "$STAGE/mac/setup.sh"
 ( cd "$STAGE/mac" && zip -q -r -y "$OUT/VIP-Sim-macOS-universal.zip" . )
 
@@ -95,9 +108,14 @@ if [ -f "$LIN_BUILD/VIP-Sim" ] && [ -f "$PRESENTER" ] && [ -f "$PRESENTER_LIB" ]
     mkdir -p "$STAGE/lin/VIP-Sim/VIP-Sim_Data/Plugins/x86_64"
     cp "$PRESENTER_LIB" "$STAGE/lin/VIP-Sim/VIP-Sim_Data/Plugins/x86_64/"
     # Optional: build.sh skips it when glib/pipewire headers are missing.
-    [ -f "$CAPTURE_LIB" ] && cp "$CAPTURE_LIB" "$STAGE/lin/VIP-Sim/VIP-Sim_Data/Plugins/x86_64/"
+    if [ -f "$CAPTURE_LIB" ]; then
+        cp "$CAPTURE_LIB" "$STAGE/lin/VIP-Sim/VIP-Sim_Data/Plugins/x86_64/"
+    else
+        echo "WARNING: no libvipsim_capture.so, so this Linux build cannot capture anything"
+    fi
     cp "$ROOT/docs/LINUX_README.md" "$STAGE/lin/VIP-Sim/READ-ME-FIRST.md"
-    cp "$ROOT/docs/ACCESSIBILITY.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE"        "$ROOT/THIRD-PARTY-NOTICES.md" "$STAGE/lin/VIP-Sim/"
+    cp "$ROOT/docs/ACCESSIBILITY.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-NOTICES.md" "$STAGE/lin/VIP-Sim/"
+    cp -r "$ROOT/licenses" "$STAGE/lin/VIP-Sim/"
     chmod +x "$STAGE/lin/VIP-Sim/VIP-Sim" "$STAGE/lin/VIP-Sim/vipsim-presenter" "$STAGE/lin/VIP-Sim/VIP-Sim.sh"
     ( cd "$STAGE/lin" && tar czf "$OUT/VIP-Sim-Linux-x64.tar.gz" VIP-Sim )
     echo "included a Linux tarball"
@@ -109,7 +127,7 @@ fi
 # nullglob: with no Linux build the tar.gz pattern would stay literal and sha256sum would
 # fail under set -e without saying why.
 shopt -s nullglob
-( cd "$OUT" && ARCHIVES=(VIP-Sim-*.zip VIP-Sim-*.tar.gz) && sha256sum "${ARCHIVES[@]}" > SHA256SUMS.txt )
+( cd "$OUT" && ARCHIVES=(VIP-Sim-*.zip VIP-Sim-*.msi VIP-Sim-*.tar.gz) && sha256sum "${ARCHIVES[@]}" > SHA256SUMS.txt )
 
 echo
 ls -lh "$OUT"

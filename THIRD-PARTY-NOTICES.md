@@ -79,7 +79,7 @@ does not reach a player build either, so the text is reproduced under
 
 The plugin embeds Google's MediaPipe (Apache Licence 2.0) and further components; their
 notices are reproduced in `packages/com.github.homuler.mediapipe/Third Party Notices.md`,
-which ships as part of that package.
+which ships with every release as `licenses/MediaPipe-third-party.md`.
 
 ---
 
@@ -88,6 +88,29 @@ which ships as part of that package.
 `packages/com.github.homuler.mediapipe/Runtime/Plugins/Protobuf/` — BSD 3-Clause,
 Copyright (c) Google Inc. Distributed as part of the MediaPipe plugin above; its notice is
 included in that package's third-party notices.
+
+---
+
+## Further components under the MIT licence
+
+The MIT text under [Full licence texts](#full-licence-texts) applies to each of them, with
+the copyright line given here.
+
+| Component | Where | Copyright | Platforms |
+|---|---|---|---|
+| [SimpleFileBrowser](https://github.com/yasirkula/UnitySimpleFileBrowser) | `Assets/Plugins/SimpleFileBrowser` in both projects. Its file icons are CC0. | Copyright (c) 2016 Süleyman Yasir KULA | all |
+| [UniWindowController](https://github.com/kirurobo/UniWindowController) | `macos/Assets/Kirurobo` | Copyright (c) 2020 Kirurobo | macOS |
+| [mcDesktopCapture](https://github.com/fuziki/mcDesktopCapture) | `macos/Assets/Plugins/mcDesktopCapture` | Copyright (c) 2021 fuziki | macOS |
+| [OneEuroFilterUnity](https://github.com/DarioMazzanti/OneEuroFilterUnity) | `packages/uniteye/Scripts/Runtime/Smoothing/OneEuroFilter.cs` | Copyright (c) 2017 DarioMazzanti | all |
+| [Math.NET Numerics](https://github.com/mathnet/mathnet-numerics) | `packages/uniteye/Plugins/MathNet.Numerics.dll` | Copyright (c) 2002-2022 Math.NET | all |
+| [ConvexHull](https://github.com/masphei/ConvexHull) | `Assets/VisualEffects/ConvexHull` in both projects | Copyright (c) 2013 masphei | all |
+| [FastNoise](https://github.com/Auburn/FastNoiseLite) | `Assets/VisualEffects/FastNoise` in both projects | Copyright (c) 2017 Jordan Peck | all |
+| [Json.NET](https://github.com/JamesNK/Newtonsoft.Json) | Unity package `com.unity.nuget.newtonsoft-json` | Copyright (c) 2007 James Newton-King; see `licenses/Newtonsoft.Json-third-party.md` | all |
+
+## Components of Unity packages
+
+The package `com.unity.ai.inference` contains Google.Protobuf (BSD 3-Clause), ONNX
+(Apache 2.0) and MSAGL (MIT). Their notices are in `licenses/Unity-Inference-third-party.md`.
 
 ---
 
@@ -122,10 +145,10 @@ threshold obliges an upgrade, and wanting the splash gone for a paid product req
 regardless of revenue. Neither is a code change — upgrading the plan and clearing the
 checkbox is the whole of it.
 
-Font assets under `Assets/TextMesh Pro/Examples & Extras/` are Unity's TMP examples and
-carry their own upstream licences — Roboto under Apache 2.0, Bangers under the SIL Open
-Font Licence. They are example content: if they are not actually used by the shipping UI,
-removing them from the release is simpler than carrying their notices.
+The interface uses two fonts that come with TextMesh Pro: Liberation Sans, under the SIL Open
+Font Licence 1.1 (`licenses/LiberationSans-OFL.txt`), and Roboto Bold, under the Apache
+Licence 2.0 (`licenses/Roboto-Apache-2.0.txt`; `licenses/MediaPipe-third-party.md` contains the
+full text of that licence).
 
 ---
 

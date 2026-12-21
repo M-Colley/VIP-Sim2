@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/M-Colley/VIP-Sim2/main/docs/policy.schema.json",
+  "title": "VIP-Sim policy",
+  "description": "Settings an organisation fixes for every user of a machine. See docs/ORGANISATIONS.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "updateCheck": { "type": "boolean", "description": "false disables the GitHub release check." },
+    "telemetryAllowed": { "type": "boolean", "description": "false keeps research logging off. It is off by default." },
+    "webcamAllowed": { "type": "boolean", "description": "false removes webcam eye tracking. Gaze follows the mouse." },
+    "viewingDistanceCm": { "type": "number", "minimum": 20, "maximum": 300, "description": "Locks the viewing distance." },
+    "screenWidthCm": { "type": "number", "minimum": 10, "maximum": 500, "description": "Locks the screen width." },
+    "reportFolder": { "type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f]*$", "description": "Folder for reviews. Environment variables are expanded. Write each backslash twice." },
+    "profile": { "type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f]*$", "description": "Condition profile loaded at start." }
+  }
+}
