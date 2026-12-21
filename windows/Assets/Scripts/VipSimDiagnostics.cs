@@ -185,6 +185,7 @@ public class VipSimDiagnostics : MonoBehaviour
         yield return new WaitForSeconds(3f);
 
         LogGeometry();
+        if (!DeveloperMode) yield break;
 
         var sb = new StringBuilder("[VipSimDiagnostics] button rects (Unity px, origin bottom-left, " +
                                    $"screen {Screen.width}x{Screen.height}):\n");
@@ -261,6 +262,18 @@ public class VipSimDiagnostics : MonoBehaviour
         if (logIntervalSeconds > 0f && Time.unscaledTime >= _nextLog)
         {
             _nextLog = Time.unscaledTime + logIntervalSeconds;
+
+            // A release build logs where the capture is and which effects run, each when it
+            // changes. The full report has the pointer position and whether someone sits at
+            // the screen, and the alpha probe reads back every pixel of the frame: both are
+            // for -vipsim-dev.
+            if (!DeveloperMode)
+            {
+                LogCapturePlacement();
+                LogEffectRows();
+                return;
+            }
+
             Debug.Log("[VipSimDiagnostics] " + BuildReport().Replace('\n', ' '));
 
             // Capture placement goes in the periodic report, not only behind the hotkey.
@@ -327,14 +340,17 @@ public class VipSimDiagnostics : MonoBehaviour
         // so when the list was hidden this reported nothing at all -- and "the list is
         // hidden" is the single most useful thing this line can say, because that is the
         // fault that gets reported as "Enable is on and no symptoms are shown".
-        Transform menu = null;
-        foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include,
-                                                       FindObjectsSortMode.None))
+        if (_effectMenu == null)
         {
-            if (t.name != "VerticalMenu") continue;
-            menu = t;
-            break;
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include,
+                                                           FindObjectsSortMode.None))
+            {
+                if (t.name != "VerticalMenu") continue;
+                _effectMenu = t;
+                break;
+            }
         }
+        Transform menu = _effectMenu;
         if (menu == null) return;
 
         bool listVisible = menu.gameObject.activeInHierarchy;
@@ -354,10 +370,24 @@ public class VipSimDiagnostics : MonoBehaviour
         }
 
         on.Sort();
-        Debug.Log($"[VipSimDiagnostics] ROWS list={(listVisible ? "shown" : "HIDDEN")} " +
-                  $"paramsPanel={(HideImpairmentSelection.SettingsOpen ? "open" : "closed")} " +
-                  $"{total} listed, {on.Count} shown on: " +
-                  $"{(on.Count == 0 ? "-" : string.Join(",", on))}");
+        var running = EnabledEffects();
+        LogOnChange(ref _lastRows,
+                    $"[VipSimDiagnostics] ROWS list={(listVisible ? "shown" : "HIDDEN")} " +
+                    $"paramsPanel={(HideImpairmentSelection.SettingsOpen ? "open" : "closed")} " +
+                    $"{total} listed, {on.Count} shown on: " +
+                    $"{(on.Count == 0 ? "-" : string.Join(",", on))} | " +
+                    $"enabled({running.Count}): {(running.Count == 0 ? "-" : string.Join(",", running))}");
+    }
+
+    private Transform _effectMenu;
+    private string _lastRows, _lastCapture;
+
+    /// <summary>Every time in developer mode, otherwise only when the line says something new.</summary>
+    private static void LogOnChange(ref string last, string line)
+    {
+        if (!DeveloperMode && line == last) return;
+        last = line;
+        Debug.Log(line);
     }
 
     /// <summary>
@@ -378,7 +408,7 @@ public class VipSimDiagnostics : MonoBehaviour
     private void LogGeometry()
     {
         string overlay = "unavailable";
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN
         if (OverlayScreen.TryGetRect(out RectInt ov))
             overlay = $"({ov.xMin},{ov.yMin},{ov.width}x{ov.height})";
 #endif
@@ -401,6 +431,7 @@ public class VipSimDiagnostics : MonoBehaviour
     /// </summary>
     private void LogCapturePlacement()
     {
+#if !UNITY_STANDALONE_OSX   // uWindowCapture; the macOS project has another capture backend
         foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(FindObjectsInactive.Include))
         {
             var w = t.window;
@@ -416,7 +447,7 @@ public class VipSimDiagnostics : MonoBehaviour
             string origin = "overlay=unknown";
             float lx = w.x, ly = w.y;
             float onScreen = -1f;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN
             if (OverlayScreen.TryGetRect(out RectInt ov))
             {
                 origin = $"overlay=({ov.xMin},{ov.yMin},{ov.width}x{ov.height})";
@@ -435,13 +466,17 @@ public class VipSimDiagnostics : MonoBehaviour
             // captures as black while every other number here stays perfectly correct. A
             // report of "the effects do nothing" and a report of "the window came out
             // black" are then the same log, and there was no way to tell them apart.
-            Debug.Log($"[VipSimDiagnostics] CAPTURE '{w.title}' rect=({w.x},{w.y},{w.width}x{w.height}) " +
+            // The window's number, not its title: titles name customers and documents, and
+            // users send this log in.
+            LogOnChange(ref _lastCapture,
+                      $"[VipSimDiagnostics] CAPTURE window {w.id} rect=({w.x},{w.y},{w.width}x{w.height}) " +
                       $"{origin} local=({lx:F0},{ly:F0}) onScreen={onScreen:P0} " +
                       $"screen={Screen.width}x{Screen.height} unitsPerPixel={upp:F5} " +
                       $"deltaPx=({dx:F0},{dy:F0}) planeWorld={t.transform.position} " +
                       $"planeScale={t.transform.lossyScale} camOrtho={Camera.main?.orthographicSize:F3} " +
                       $"mode={t.captureMode}");
         }
+#endif
     }
 
     /// <summary>
@@ -521,7 +556,7 @@ public class VipSimDiagnostics : MonoBehaviour
         _alphaProbeRunning = true;
         yield return new WaitForEndOfFrame();
 
-        // This runs every logIntervalSeconds in shipping builds, so it reuses one texture and
+        // This runs every logIntervalSeconds in developer mode, so it reuses one texture and
         // reads its pixels in place. It used to allocate a full-screen Texture2D, re-upload it
         // with Apply() although only the CPU copy is read, and copy it out again into a fresh
         // Color32[] -- 33 MB of garbage at 4K every five seconds. ReadPixels itself stays:
@@ -545,6 +580,16 @@ public class VipSimDiagnostics : MonoBehaviour
         }
 
         double n = px.Length;
+        var on = EnabledEffects();
+        Debug.Log($"[VipSimDiagnostics] ALPHA {w}x{h} mean={alphaSum / n / 255.0:F3} " +
+                  $"transparent={transparent / n:P1} partial={partial / n:P1} opaque={opaque / n:P1} " +
+                  $"| enabled({on.Count}): {(on.Count == 0 ? "-" : string.Join(",", on))}");
+
+        _alphaProbeRunning = false;
+    }
+
+    private static System.Collections.Generic.List<string> EnabledEffects()
+    {
         // Every effect the application manages, not just the ones that happen to share a
         // base class.
         //
@@ -582,12 +627,7 @@ public class VipSimDiagnostics : MonoBehaviour
             }
         }
         on.Sort();
-
-        Debug.Log($"[VipSimDiagnostics] ALPHA {w}x{h} mean={alphaSum / n / 255.0:F3} " +
-                  $"transparent={transparent / n:P1} partial={partial / n:P1} opaque={opaque / n:P1} " +
-                  $"| enabled({on.Count}): {(on.Count == 0 ? "-" : string.Join(",", on))}");
-
-        _alphaProbeRunning = false;
+        return on;
     }
 
     /// <summary>

@@ -37,6 +37,9 @@ public static class VipSimPolicy
     public static bool TelemetryAllowed => Current.TelemetryAllowed != false;
     public static bool WebcamAllowed => Current.WebcamAllowed != false;
 
+    /// <summary>A policy file exists and could not be read, so everything it could forbid is off.</summary>
+    public static bool Unreadable => Current.Unreadable;
+
     /// <summary>The machine-wide policy location for this platform.</summary>
     public static string DefaultPath()
     {
@@ -57,7 +60,11 @@ public static class VipSimPolicy
     private static void Load()
     {
         _current = new PolicyDocument();
-        string path = Arg("--policy") ?? DefaultPath();
+        // The machine's policy wins over the command line, or any user could replace it.
+        string path = DefaultPath();
+        if (!File.Exists(path)) path = Arg("--policy") ?? path;
+        else if (Arg("--policy") != null)
+            Debug.LogWarning($"[VipSimPolicy] --policy ignored: {path} applies on this machine.");
         if (!File.Exists(path))
         {
             if (Arg("--policy") != null)
@@ -73,8 +80,8 @@ public static class VipSimPolicy
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
-            Debug.LogWarning($"[VipSimPolicy] could not read {path}: {e.Message}; no policy applies.");
-            return;
+            _current = PolicyDocument.Closed("could not read it: " + e.Message);
+            SourcePath = path;
         }
 
         foreach (var w in _current.Warnings) Debug.LogWarning($"[VipSimPolicy] {path}: {w}");

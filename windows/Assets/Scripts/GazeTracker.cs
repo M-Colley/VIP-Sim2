@@ -115,6 +115,9 @@ public class GazeTracker : MonoBehaviour
         if (instance == null)
             instance = this;
 
+        // What the scene says, or switching the rig off below is skipped as already done.
+        unitEyeActive = unitEye != null && unitEye.activeSelf;
+
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
         // Webcam gaze is the default on Linux, and this is not a preference.
         //
@@ -139,6 +142,10 @@ public class GazeTracker : MonoBehaviour
                       "screen being simulated. Run calibration (F9) before relying on it.");
         }
 #endif
+
+        // Before any component of the rig runs its Start, which opens the camera. With the
+        // mouse as the source, or the webcam ruled out by policy, it must never open.
+        if (gazeSource != GazeSource.UnitEye || !VipSimPolicy.WebcamAllowed) SetUnitEyeActive(false);
     }
 
     private void OnEnable()
@@ -398,6 +405,7 @@ public class GazeTracker : MonoBehaviour
 
         unitEye.SetActive(active);
         unitEyeActive = active;
+        FrameRateController.OnWebcamGaze(active);
 
         // Also drive UnitEye's own enable/disable so it stops consuming the webcam
         // and running inference while the user is on the mouse source.

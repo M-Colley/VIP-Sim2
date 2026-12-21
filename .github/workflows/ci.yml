@@ -31,6 +31,22 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # The Linux overlay and capture library: C code that needs no Unity licence.
+  # ---------------------------------------------------------------------------
+  linux-native:
+    name: 'Tests: Linux presenter'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwayland-dev wayland-protocols libglib2.0-dev libpipewire-0.3-dev
+          bash linux/presenter/build.sh
+      - name: Test the nested compositor
+        run: linux/presenter/build/testhost
+
+  # ---------------------------------------------------------------------------
   # Set 1 - Repository invariants. No Unity licence needed, runs in ~30 seconds.
   # ---------------------------------------------------------------------------
   invariants:
@@ -61,35 +77,9 @@ jobs:
           done
           exit $status
 
-      - name: Simulation source is identical across platforms
-        # Scope: VIP-Sim's own symptom shaders and effect scripts. Deliberately
-        # excludes two things that are legitimately not mirrored:
-        #   - alglib, a vendored numerics library that sits in Scripts/alglib on
-        #     Windows and Scripts/alglibnet on macOS. Same code, different folder.
-        #   - Profiles/, which only exists on the Windows side; the macOS project
-        #     keeps its SettingsManager under Assets/Scripts.
-        # Comparison is line-ending insensitive: .gitattributes normalises to LF
-        # in the repository, but a working tree checked out on Windows has CRLF,
-        # and a byte comparison would fail there for no real reason.
-        run: |
-          status=0
-          while IFS= read -r f; do
-            rel=${f#windows/Assets/}
-            case "$rel" in
-              VisualEffects/Scripts/alglib*/*) continue ;;
-              VisualEffects/Profiles/*)        continue ;;
-            esac
-            if [ ! -f "macos/Assets/$rel" ]; then
-              echo "::error file=$f::missing on macOS: $rel"; status=1; continue
-            fi
-            if ! diff -q <(tr -d '\r' < "$f") <(tr -d '\r' < "macos/Assets/$rel") >/dev/null; then
-              echo "::error file=$f::simulation code differs between platforms"
-              diff -u <(tr -d '\r' < "$f") <(tr -d '\r' < "macos/Assets/$rel") | head -30 || true
-              status=1
-            fi
-          done < <(find windows/Assets/VisualEffects -type f \
-                     \( -name '*.cs' -o -name '*.shader' -o -name '*.compute' -o -name '*.cginc' \))
-          exit $status
+      - name: Shared sources are identical in both projects
+        # Every script and shader that exists twice, minus the exceptions the script lists.
+        run: python3 tools/sync-shared.py --check
 
       - name: Barracuda-era dependencies stay removed
         # UnitEye 1.1 uses com.unity.ai.inference. Barracuda and the Inference
@@ -327,6 +317,11 @@ jobs:
           sudo apt-get install -y -q libwayland-dev wayland-protocols libglib2.0-dev libpipewire-0.3-dev
           bash linux/presenter/build.sh
 
+      - name: Install the MSI tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q wixl msitools
+
       # The same script as a local release: the archive names the website's download
       # buttons link to, the documents inside each archive, the script-record check and
       # SHA256SUMS.txt.
@@ -370,6 +365,7 @@ jobs:
           body_path: ${{ steps.notes.outputs.path }}
           files: |
             dist/VIP-Sim-*.zip
+            dist/VIP-Sim-*.msi
             dist/VIP-Sim-*.tar.gz
             dist/SHA256SUMS.txt
             sbom/*.spdx.json

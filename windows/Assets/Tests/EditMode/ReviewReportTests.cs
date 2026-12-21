@@ -84,6 +84,21 @@ namespace VipSim.Tests
             s.Findings.Add(new Finding { Id = s.NextId() });
             s.Findings.RemoveAt(0);
             Assert.AreEqual("F03", s.NextId());
+
+            // The newest one too: its number may already stand in an issue tracker.
+            s.Findings.Clear();
+            Assert.AreEqual("F04", s.NextId());
+        }
+
+        [Test]
+        public void CsvCellsNeverStartAFormula()
+        {
+            var s = Sample();
+            foreach (string note in new[] { "=1+1", "+1", "-1", "@x" })
+            {
+                s.Findings[0].Note = note;
+                StringAssert.Contains("'" + note, ReviewReportWriter.Csv(s));
+            }
         }
 
         [Test]

@@ -33,7 +33,6 @@ public class DropdownManager : MonoBehaviour
     private MonoBehaviour currentScript;
     private List<GameObject> uiElements = new List<GameObject>();
 
-    private List<String> fixedInputs = new List<String>();
 
     private TMP_FontAsset LiberationSansFont
     {
@@ -68,25 +67,6 @@ public class DropdownManager : MonoBehaviour
         // Add listener to handle dropdown value change
         dropdown.onValueChanged.AddListener(delegate { DropdownValueChanged(); });
 
-        fixedInputs.Add("LinkEyes");
-        fixedInputs.Add("Foveat_d");
-        fixedInputs.Add("Rise_d");
-        fixedInputs.Add("Rise_exp");
-        fixedInputs.Add("Amp_deg");
-        fixedInputs.Add("kernalSigma");
-        fixedInputs.Add("AutomaticTimer");
-        fixedInputs.Add("useBrightness");
-        fixedInputs.Add("useContrast");
-        fixedInputs.Add("inpainterTexture");
-        fixedInputs.Add("useFieldTexture");
-        fixedInputs.Add("useComputeShader");
-        fixedInputs.Add("baselineErr_deg");
-        fixedInputs.Add("direction_deg");
-        fixedInputs.Add("artificialRotation");
-        fixedInputs.Add("useNullingField");
-        fixedInputs.Add("LumContribution");
-        fixedInputs.Add("blurType");
-        fixedInputs.Add("gazeContingent");
 
         List<string> options = new List<string>();
         /*
@@ -132,7 +112,9 @@ public class DropdownManager : MonoBehaviour
                 options.Add(scriptName);
             }
 
-            script.enabled = false; // Disable all scripts initially
+            // The effects are not switched off here. They are off in the scene, and this
+            // menu starts with the first window that is picked: a profile loaded before
+            // that was switched off again while its rows stayed lit.
         }
 
 
@@ -237,13 +219,7 @@ public class DropdownManager : MonoBehaviour
         foreach (var field in fields)
         {
             // Skip fields that are not supported
-            if (field.FieldType != typeof(float) &&
-                field.FieldType != typeof(bool) &&
-                !field.FieldType.IsEnum
-                || fixedInputs.Contains(field.Name))
-            {
-                continue;
-            }
+            if (!EffectParameters.IsAdjustable(field)) continue;
 
             // Create a label for the field
             GameObject labelObject = new GameObject(field.Name + "Label");
@@ -495,11 +471,13 @@ public class DropdownManager : MonoBehaviour
             tmpDropdown.options.Add(new TMP_Dropdown.OptionData(value.ToString()));
         }
 
-        // Set the current value
-        tmpDropdown.value = Array.IndexOf(Enum.GetValues(field.FieldType), field.GetValue(script));
+        // Set the current value, without the previous effect's listener. One dropdown serves
+        // every effect, and opening the settings of one changed the type of the last.
+        tmpDropdown.onValueChanged.RemoveAllListeners();
+        tmpDropdown.SetValueWithoutNotify(Array.IndexOf(Enum.GetValues(field.FieldType), field.GetValue(script)));
+        tmpDropdown.RefreshShownValue();
 
         // Add listener to handle value changes
-        tmpDropdown.onValueChanged.RemoveAllListeners();
         tmpDropdown.onValueChanged.AddListener(delegate (int value)
         {
             OnDropdownValueChanged(field, script, value);

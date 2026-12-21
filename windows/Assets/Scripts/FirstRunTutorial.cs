@@ -66,6 +66,11 @@ public class FirstRunTutorial : MonoBehaviour
     /// </summary>
     public static bool IsOpen { get; private set; }
 
+    /// <summary>Also true in the seconds before the first walkthrough opens.</summary>
+    public static bool IsOpenOrDue =>
+        IsOpen || (_instance != null && _instance.IsInvoking(nameof(OpenFirstTime))) ||
+        (_instance == null && PlayerPrefs.GetInt(DonePref, 0) != 1);
+
     private void SetOpen(bool open)
     {
         if (_open == open) return;

@@ -82,7 +82,8 @@ public sealed class ConditionProfile
             p.Filters.Add(new ProfileFilter { Name = name, Parameters = o });
         }
 
-        if (p.Filters.Count == 0)
+        // An empty list is a profile: saved with nothing switched on, it switches everything off.
+        if (p.Filters.Count == 0 && filters.Count > 0)
         {
             error = "the \"filters\" array holds nothing this build can read";
             return null;

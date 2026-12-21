@@ -45,9 +45,6 @@ public class VipSimAccessibility : MonoBehaviour
     /// <summary>True once the user has begun navigating by keyboard.</summary>
     public static bool KeyboardMode { get; private set; }
 
-    /// <summary>Whether the accessibility section of the F1 panel is expanded.</summary>
-    public static bool SettingsOpen { get; set; }
-
     public static void Install(GameObject host)
     {
         if (host.GetComponent<VipSimAccessibility>() == null)
@@ -66,8 +63,7 @@ public class VipSimAccessibility : MonoBehaviour
 
         if (Input.GetKeyDown(settingsKey))
         {
-            SettingsOpen = !SettingsOpen;
-            Debug.Log($"[Accessibility] settings panel {(SettingsOpen ? "opened" : "closed")}");
+            SymptomInfo.ToggleDisplaySettings();
         }
 
         // Tab moves through the interface in reading order. Unity's navigation handles the

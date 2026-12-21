@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using VipSim.Policy;
 
@@ -40,7 +41,7 @@ namespace VipSim.Tests
         {
             var p = Parse(@"{""updateCheck"": ""no"", ""viewingDistanceCm"": 5, ""screenWidthCm"": ""wide"",
                              ""webcamAllowed"": false, ""colour"": ""blue""}");
-            Assert.IsNull(p.UpdateCheck);
+            Assert.AreEqual(false, p.UpdateCheck, "a switch that cannot be read is off");
             Assert.IsNull(p.ViewingDistanceCm);
             Assert.IsNull(p.ScreenWidthCm);
             Assert.AreEqual(false, p.WebcamAllowed);
@@ -48,11 +49,23 @@ namespace VipSim.Tests
         }
 
         [Test]
-        public void BrokenJsonAppliesNothing()
+        public void BrokenJsonSwitchesOffWhatAPolicyCanForbid()
         {
             var p = Parse("{ updateCheck: false,");
-            Assert.IsTrue(p.IsEmpty);
+            Assert.IsTrue(p.Unreadable);
+            Assert.AreEqual(false, p.UpdateCheck);
+            Assert.AreEqual(false, p.TelemetryAllowed);
+            Assert.AreEqual(false, p.WebcamAllowed);
             Assert.AreEqual(1, p.Warnings.Count);
+        }
+
+        [Test]
+        public void ASingleBackslashInAPathIsReported()
+        {
+            Assert.AreEqual(@"D:\reviews", Parse(@"{""reportFolder"": ""D:\\reviews""}").ReportFolder);
+            var p = Parse(@"{""reportFolder"": ""D:\reviews""}");
+            Assert.IsNull(p.ReportFolder);
+            StringAssert.Contains("backslash", p.Warnings.Single());
         }
 
         [Test]

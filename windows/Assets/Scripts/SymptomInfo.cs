@@ -34,6 +34,16 @@ public class SymptomInfo : MonoBehaviour
 
     public void Close() => SetOpen(false);
 
+    /// <summary>F2: the display section, which has the text size and the high-contrast palette.</summary>
+    public static void ToggleDisplaySettings()
+    {
+        var panel = FindAnyObjectByType<SymptomInfo>(FindObjectsInactive.Include);
+        if (panel == null) return;
+        bool showing = panel._open && panel._tab == Tab.Display;
+        panel._pendingTab = Tab.Display;
+        panel.SetOpen(!showing);
+    }
+
     /// <summary>
     /// Opening the panel has to switch the overlay out of click-through, or it cannot be
     /// used at all: the wheel and the clicks pass straight through to whatever application
@@ -86,9 +96,13 @@ public class SymptomInfo : MonoBehaviour
         UpdateChecker.Install(gameObject);
         VipSimAccessibility.Install(gameObject);
         DisplayNotice.Install(gameObject);
-        CaptureNotice.Install(gameObject);
 
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        // Build targets, never UNITY_EDITOR_WIN: the macOS project is edited on Windows too,
+        // and these classes come with uWindowCapture.
+#if !UNITY_STANDALONE_OSX
+        CaptureNotice.Install(gameObject);
+#endif
+#if UNITY_STANDALONE_WIN
         // Ask the capture plugin for a method that can see a GPU-rendered window; its
         // default cannot, and the failure looks exactly like the simulation being off.
         WindowCaptureMode.Install(gameObject);
@@ -114,6 +128,7 @@ public class SymptomInfo : MonoBehaviour
     private void Update()
     {
         if (Input.GetKeyDown(toggleKey)) Toggle();
+        ReviewRecorder.Tick();
 
         // Escape closes, which is what people try first on a modal panel. Through SetOpen:
         // clearing the flag alone left the overlay in its non-click-through info state, so
@@ -168,6 +183,7 @@ public class SymptomInfo : MonoBehaviour
             _updateAvailable = UpdateChecker.UpdateAvailable;
             _displays = DisplaySwitcher.DisplayCount;
             ApplyPendingReviewActions();
+            _reviewError = ReviewRecorder.LastError;
             _reviewCount = ReviewRecorder.HasFindings ? ReviewRecorder.Session.Findings.Count : 0;
         }
 
@@ -400,6 +416,12 @@ public class SymptomInfo : MonoBehaviour
     /// </summary>
     private void DrawDisplaySection(float s, float bh)
     {
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        if (GUILayout.Button("Choose what to capture", VipSimSkin.Primary, GUILayout.Height(bh),
+                             GUILayout.ExpandWidth(false)))
+            LinuxCapture.ChooseSource();
+        GUILayout.Space(14 * s);
+#endif
         GUILayout.Label("WHICH SCREEN", VipSimSkin.Heading);
         GUILayout.Space(6 * s);
 
@@ -477,6 +499,7 @@ public class SymptomInfo : MonoBehaviour
     // Latched at Layout like the values above: deleting a finding or starting a new review
     // mid-frame would change the number of controls between IMGUI passes.
     private int _reviewCount;
+    private string _reviewError;
     private VipSim.Review.Finding _pendingDelete;
     private bool _pendingNewReview;
     private GUIStyle _area, _label;
@@ -506,6 +529,8 @@ public class SymptomInfo : MonoBehaviour
                         "a report for people, a CSV file for Jira or Azure DevOps, and a JSON file to this folder:",
                         VipSimSkin.Body);
         GUILayout.Label(ReviewRecorder.Folder, _label);
+        if (!string.IsNullOrEmpty(_reviewError))
+            GUILayout.Label("<b>Not saved.</b> " + _reviewError, VipSimSkin.Body);
         GUILayout.Space(10 * s);
 
         var session = ReviewRecorder.Session;
@@ -676,6 +701,14 @@ public class SymptomInfo : MonoBehaviour
 
         GUILayout.Space(14 * s);
         GUILayout.Label(UpdateChecker.Status, VipSimSkin.Muted);
+        if (VipSimPolicy.UpdateCheckAllowed &&
+            GUILayout.Button(UpdateChecker.Enabled ? "[x] Check for updates at start" : "[ ] Check for updates at start",
+                             UpdateChecker.Enabled ? VipSimSkin.Primary : VipSimSkin.Secondary,
+                             GUILayout.Height(bh), GUILayout.ExpandWidth(false)))
+            UpdateChecker.Enabled = !UpdateChecker.Enabled;
+        if (VipSimPolicy.Unreadable)
+            GUILayout.Label("The policy file of your organisation could not be read. The update check, the " +
+                            "webcam and telemetry stay off until it is corrected.", VipSimSkin.Body);
         if (_updateAvailable)
         {
             GUILayout.Space(8 * s);

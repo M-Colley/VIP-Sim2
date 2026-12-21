@@ -24,6 +24,22 @@ namespace VipSim.Policy
         public string ReportFolder;
         public string Profile;
 
+        /// <summary>
+        /// A policy exists and could not be read. What it may have forbidden is then forbidden:
+        /// a missing quote must not switch the webcam back on across an organisation.
+        /// </summary>
+        public bool Unreadable;
+
+        public static PolicyDocument Closed(string why)
+        {
+            var doc = new PolicyDocument
+            {
+                Unreadable = true, UpdateCheck = false, TelemetryAllowed = false, WebcamAllowed = false,
+            };
+            doc.Warnings.Add(why + "; the update check, the webcam and telemetry are off");
+            return doc;
+        }
+
         /// <summary>Why a value was ignored. Logged; a bad entry never stops VIP-Sim starting.</summary>
         public readonly List<string> Warnings = new List<string>();
 
@@ -46,8 +62,7 @@ namespace VipSim.Policy
             }
             catch (JsonException e)
             {
-                doc.Warnings.Add("not valid JSON, so no policy applies: " + e.Message);
-                return doc;
+                return Closed("not valid JSON: " + e.Message);
             }
 
             foreach (var p in root.Properties())
@@ -70,8 +85,8 @@ namespace VipSim.Policy
         private static bool? Bool(PolicyDocument doc, JProperty p)
         {
             if (p.Value.Type == JTokenType.Boolean) return (bool)p.Value;
-            doc.Warnings.Add($"\"{p.Name}\" must be true or false; ignored");
-            return null;
+            doc.Warnings.Add($"\"{p.Name}\" must be true or false; treated as false");
+            return false;
         }
 
         private static float? Number(PolicyDocument doc, JProperty p, float min, float max)
@@ -91,7 +106,17 @@ namespace VipSim.Policy
         private static string PathValue(PolicyDocument doc, JProperty p, Func<string, string> getEnv, string home)
         {
             if (p.Value.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)p.Value))
-                return Expand(((string)p.Value).Trim(), getEnv, home);
+            {
+                string path = Expand(((string)p.Value).Trim(), getEnv, home);
+                // "D:\reviews" with a single backslash is valid JSON and holds a carriage return.
+                foreach (char c in path)
+                    if (char.IsControl(c))
+                    {
+                        doc.Warnings.Add($"\"{p.Name}\" holds a control character; write each backslash twice. Ignored");
+                        return null;
+                    }
+                return path;
+            }
             doc.Warnings.Add($"\"{p.Name}\" must be a path; ignored");
             return null;
         }

@@ -7,12 +7,11 @@ using UnityEngine.UI;
 ///
 /// The icon is a readout of GazeTracker, never a second copy of the state. It used to
 /// be both: onButtonClick decided what to switch to by asking which sprite was
-/// currently showing, and nothing ever reconciled that with the tracker. On Windows
-/// the scene ships gazeSource = UnitEye with the mouse sprite assigned, so VIP-Sim
-/// started up displaying "mouse" while gaze tracking was actually live and the first
-/// press only corrected the icon. This scene ships gazeSource = Mouse, so the two
-/// happen to agree at startup here -- but agreeing by luck is not the same as being
-/// correct, and the fallback path below can still desynchronise them.
+/// currently showing, and nothing ever reconciled that with the tracker. The scene
+/// ships with gazeSource = UnitEye and the mouse sprite assigned to the button, so
+/// VIP-Sim started up displaying "mouse" while gaze tracking was actually live, and
+/// the first press only corrected the icon -- you had to press the button twice to
+/// change anything.
 /// </summary>
 public class SwitchInput : MonoBehaviour
 {
@@ -24,8 +23,8 @@ public class SwitchInput : MonoBehaviour
     private Image _image;
     [SerializeField]
     private GazeTracker _tracker;
-
-    public FirestoreRESTManager logger;
+    [SerializeField]
+    private FirestoreRESTManager logger;
 
     // Deliberately not a valid GazeSource, so the first LateUpdate always syncs.
     private GazeTracker.GazeSource _shown = (GazeTracker.GazeSource)(-1);

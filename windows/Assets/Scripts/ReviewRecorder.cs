@@ -13,7 +13,7 @@ using VipSim.Review;
 /// with the symptoms, the same window without them, the settings that reproduce it, and the
 /// viewing conditions. The F1 panel's Review tab adds the note, the impact and the
 /// requirements. The report, the CSV and the JSON are rewritten from the session after every
-/// change, so a crash loses at most the note being typed.
+/// change, a second after the last keystroke, so a crash loses at most that second.
 /// </summary>
 public static class ReviewRecorder
 {
@@ -24,6 +24,13 @@ public static class ReviewRecorder
     private static ReviewSession _session;
     private static string _folder;
     private static bool _dirty;
+    private static bool _written;    // this session has files on disk
+    private static float _writeAt;
+
+    private const float WriteDelaySeconds = 1f, RetrySeconds = 10f;
+
+    /// <summary>Why the files on disk are behind the review, or null while they are not.</summary>
+    public static string LastError { get; private set; }
 
     /// <summary>The session, started on first use.</summary>
     public static ReviewSession Session
@@ -73,15 +80,25 @@ public static class ReviewRecorder
         MarkDirty();
     }
 
-    public static void MarkDirty() => _dirty = true;
+    public static void MarkDirty()
+    {
+        _dirty = true;
+        _writeAt = Time.realtimeSinceStartup + WriteDelaySeconds;
+    }
+
+    /// <summary>Called every frame: writes once typing pauses, and retries a failed write.</summary>
+    public static void Tick()
+    {
+        if (_dirty && Time.realtimeSinceStartup >= _writeAt) WriteIfDirty();
+    }
 
     /// <summary>
-    /// A fresh session in a fresh folder. The previous session's files stay where they are,
-    /// complete, because every change was already written.
+    /// A fresh session in a fresh folder. The previous session's files stay where they are.
+    /// Refused while they are behind, because the notes that are not on disk would be lost.
     /// </summary>
     public static void Start()
     {
-        WriteIfDirty();
+        if (!WriteIfDirty()) return;
         var now = DateTimeOffset.Now;
         _session = new ReviewSession
         {
@@ -91,8 +108,10 @@ public static class ReviewRecorder
             Product = PlayerPrefs.GetString(ProductKey, ""),
             Reviewer = PlayerPrefs.GetString(ReviewerKey, ""),
         };
-        _folder = Path.Combine(OutputRoot(), "Review " + now.ToString("yyyy-MM-dd HH-mm-ss"));
-        _dirty = false;
+        _folder = Path.Combine(OutputRoot(), "Review " + now.ToString("yyyy-MM-dd HH-mm-ss",
+                               System.Globalization.CultureInfo.InvariantCulture));
+        _dirty = _written = false;
+        LastError = null;
     }
 
     /// <summary>
@@ -126,7 +145,7 @@ public static class ReviewRecorder
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
-            Debug.LogError($"[ReviewRecorder] could not write finding {id} to {_folder}: {e.Message}");
+            Fail($"could not write finding {id} to {_folder}: {e.Message}");
             return null;
         }
 
@@ -159,25 +178,43 @@ public static class ReviewRecorder
     /// </summary>
     public static bool WriteIfDirty()
     {
-        if (_session == null || !_dirty || _session.Findings.Count == 0) return true;
+        if (_session == null || !_dirty) return true;
+        // Also written when the last finding was deleted: the files still held its note.
+        if (_session.Findings.Count == 0 && !_written) return true;
         try
         {
             Directory.CreateDirectory(_folder);
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
-            Debug.LogError($"[ReviewRecorder] could not create {_folder}: {e.Message}");
+            Fail($"could not create {_folder}: {e.Message}");
             return false;
         }
 
         bool ok = SettingsManager.WriteFileSafely(Path.Combine(_folder, ReviewReportWriter.JsonFile),
                                                   ReviewReportWriter.Json(_session));
+        // With a byte order mark, or Excel reads the UTF-8 as the system code page.
         ok &= SettingsManager.WriteFileSafely(Path.Combine(_folder, ReviewReportWriter.CsvFile),
-                                              ReviewReportWriter.Csv(_session));
+                                              "\uFEFF" + ReviewReportWriter.Csv(_session));
         ok &= SettingsManager.WriteFileSafely(Path.Combine(_folder, ReviewReportWriter.HtmlFile),
                                               ReviewReportWriter.Html(_session, DateTimeOffset.Now));
-        if (ok) _dirty = false;
-        return ok;
+        if (!ok)
+        {
+            Fail($"the report in {_folder} is behind this review. Close its files in other programs, " +
+                 "or check the disk. VIP-Sim tries again every few seconds.");
+            return false;
+        }
+        _dirty = false;
+        _written = true;
+        LastError = null;
+        return true;
+    }
+
+    private static void Fail(string why)
+    {
+        if (why != LastError) Debug.LogError("[ReviewRecorder] " + why);
+        LastError = why;
+        _writeAt = Time.realtimeSinceStartup + RetrySeconds;
     }
 
     public static void OpenReport()

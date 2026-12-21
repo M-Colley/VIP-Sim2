@@ -259,6 +259,8 @@ public class SettingsManager : MonoBehaviour
             appSettings.peripheralRadiusDeg = r;
         }
         ApplySettings();
+        // Its sliders still show the values from before the load.
+        ChangeButtonAppearance.CloseOpenSettings();
         Debug.Log($"[SettingsManager] loaded {known} settings from {path}");
     }
 

@@ -105,6 +105,9 @@ namespace VipSim.Review
             {
                 if (i > 0) sb.Append(',');
                 string c = cells[i] ?? "";
+                // A spreadsheet runs a cell that starts like this as a formula, and notes and
+                // window titles are other people's text. The apostrophe marks it as text.
+                if (c.Length > 0 && "=+-@\t\r".IndexOf(c[0]) >= 0) c = "'" + c;
                 if (c.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
                     sb.Append('"').Append(c.Replace("\"", "\"\"")).Append('"');
                 else

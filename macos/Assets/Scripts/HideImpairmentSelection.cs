@@ -1,9 +1,11 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
+#if !UNITY_STANDALONE_OSX
+using uWindowCapture;
+#endif
 
 public class HideImpairmentSelection : MonoBehaviour
 {
-    // Serielles Field fï¿½r das GameObject, das gesetzt werden soll
     [SerializeField] private GameObject targetGameObject;
     [SerializeField] Slider enableToggle;
 
@@ -43,41 +45,56 @@ public class HideImpairmentSelection : MonoBehaviour
 
     [SerializeField] Image settingWheel;
 
+#if UNITY_STANDALONE_OSX
+    [Tooltip("Empty: the panel does not wait for a capture to run.")]
     [SerializeField] MacCapture macCapture;
+#endif
 
-    // Update is called once per frame
     void Update()
     {
-        // Setzt das target GameObject je nach Rï¿½ckgabewert
-        // VipSimDiagnostics.ForceMenusVisible (F7) shows the effect list without a capture
-        // running and without the effect switched on, so that half of the UI can be looked
-        // at during development. The Windows gate is uWindowCapture's thereIsActiveWindow;
-        // here it is macCapture.isRunning, hence the override being applied in both places.
-        if (macCapture.isRunning || VipSimDiagnostics.ForceMenusVisible)
+#if UNITY_STANDALONE_OSX
+        bool hasActiveWindow = VipSimDiagnostics.ForceMenusVisible || macCapture == null || macCapture.isRunning;
+#elif UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        // See HideMenu: reading UwcWindowList instantiates the Win32 capture manager,
+        // which throws on every P/Invoke here.
+        bool hasActiveWindow = LinuxCapture.Status == LinuxCapture.State.Streaming;
+#else
+        bool hasActiveWindow = UwcWindowList.thereIsActiveWindow;
+#endif
+
+        // The F7 diagnostic override has to bypass the enable toggle as well as the
+        // window-selected gate, or the effect list still stays hidden behind the second
+        // condition and the hotkey looks broken for a different reason.
+        // Do NOT add a HasOpenSettings condition here. It was tried and it deadlocks:
+        // targetGameObject is the EFFECT LIST, not the per-effect parameters panel, so
+        // requiring an open gear means the list only appears once a gear has been clicked --
+        // and no gear can be clicked while the list is hidden. The result is that the whole
+        // lower half of the UI disappears and cannot be recovered.
+        //
+        // ChangeButtonAppearance.HasOpenSettings is still the right piece of state for
+        // deciding whether an effect's PARAMETERS should show, and it is used for that where
+        // an effect is switched off. It is simply not what gates this object.
+        bool master = VipSimDiagnostics.ForceMenusVisible || enableToggle.value > 0.9f;
+
+        // The parameter panel carries a second condition of its own -- an effect's
+        // parameters are only worth showing while one is selected. The effect list has no
+        // such condition, which is precisely why the two must not share a variable.
+        bool mine = !gatesSettingsPanel || SettingsOpen || VipSimDiagnostics.ForceMenusVisible;
+
+        bool desiredActive = hasActiveWindow && master && mine;
+
+        if (targetGameObject.activeSelf != desiredActive)
         {
-            bool master = enableToggle.value > 0.9 || VipSimDiagnostics.ForceMenusVisible;
-
-            // The parameter panel carries a second condition of its own; see SettingsOpen.
-            bool mine = !gatesSettingsPanel || SettingsOpen ||
-                        VipSimDiagnostics.ForceMenusVisible;
-
-            if (master && mine)
-            {
-                targetGameObject.SetActive(true);
-            } else
-            {
-                targetGameObject.SetActive(false);
-            }
-            if(settingWheel != null)
-            settingWheel.enabled = true;
+            targetGameObject.SetActive(desiredActive);
         }
-        else
+
+        if (settingWheel != null)
         {
-            targetGameObject.SetActive(false);
-            if(settingWheel != null)
-            settingWheel.enabled = false;    
+            bool desiredWheel = hasActiveWindow;
+            if (settingWheel.enabled != desiredWheel)
+            {
+                settingWheel.enabled = desiredWheel;
+            }
         }
     }
 }
-
-

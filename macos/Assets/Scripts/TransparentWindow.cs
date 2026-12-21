@@ -1,4 +1,4 @@
-﻿/*
+/*
     ------------------- Code Monkey -------------------
 
     Thank you for downloading this package
@@ -39,6 +39,21 @@ using UnityEngine.EventSystems;
 /// runtime so it needs no native plugin to build.
 /// </summary>
 public class TransparentWindow : MonoBehaviour {
+
+    /// <summary>
+    /// The overlay's own window handle, for the code that has to ask Windows where the
+    /// overlay is rather than where Unity thinks it is. Zero until it has been acquired --
+    /// callers must check, because acquisition takes a few frames and can happen again if
+    /// the window is recreated by a resolution change.
+    ///
+    /// Declared outside the platform blocks on purpose. It is only ever set on Windows, but
+    /// the Editor compiles this file with the ACTIVE BUILD TARGET's symbols while the code
+    /// that reads it is compiled for the editor's own platform -- so with the target left
+    /// on Linux after a Linux build, a Windows-guarded declaration vanishes while its
+    /// callers remain, and the project stops compiling for reasons that have nothing to do
+    /// with what changed.
+    /// </summary>
+    public static IntPtr OwnWindow { get; private set; }
 
 #if UNITY_STANDALONE_WIN
     [DllImport("user32.dll")]
@@ -194,11 +209,13 @@ public class TransparentWindow : MonoBehaviour {
     public void enableFeedbackState()
     {
         feedbackState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableFeedbackState()
     {
         feedbackState = false;
+        SyncOverlayInputRegion();
     }
 
     // Set while UnitEye's gaze calibration is running. Calibration is driven
@@ -212,27 +229,32 @@ public class TransparentWindow : MonoBehaviour {
     public void enableCalibrationState()
     {
         calibrationState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableCalibrationState()
     {
         calibrationState = false;
+        SyncOverlayInputRegion();
     }
 
     // Same problem again, for the symptom reference panel. It is IMGUI, so the uGUI
     // raycast that decides whether the pointer is over the UI cannot see it at all --
     // the overlay stays click-through while the panel is on screen and the mouse wheel
-    // goes straight through to whatever is behind it, so the panel cannot be scrolled.
+    // goes straight through to whatever application is behind it, so the panel cannot be
+    // scrolled. Its own flag rather than sharing one, for the reason above.
     private bool infoState = false;
 
     public void enableInfoState()
     {
         infoState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableInfoState()
     {
         infoState = false;
+        SyncOverlayInputRegion();
     }
 
     // And once more for the first-run tutorial. Its own flag, per the pattern above: the
@@ -243,11 +265,39 @@ public class TransparentWindow : MonoBehaviour {
     public void enableTutorialState()
     {
         tutorialState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableTutorialState()
     {
         tutorialState = false;
+        SyncOverlayInputRegion();
+    }
+
+    /// <summary>
+    /// Tell the overlay whether anything modal is open.
+    ///
+    /// On Windows this component reads the flags itself. On macOS it is disabled in the scene
+    /// and UniWindowController decides about click-through, from a flag of its own that only
+    /// the questionnaire set: clicks in the tutorial, the F1 panel and the calibration went to
+    /// the application underneath. On Linux the
+    /// overlay is a separate process holding the layer surface, and the only way it knows
+    /// which part of the screen should catch the mouse is the rectangle we publish to it.
+    /// LinuxPresenter read a flag that nothing ever wrote, so the published region stayed
+    /// empty for the whole session: the overlay was permanently click-through and VIP-Sim's
+    /// panels were reachable only because the player's own window happened to be underneath
+    /// catching the clicks. That stops being true the moment that window is dealt with, so
+    /// the flag is set here, at the one place where modal state actually changes.
+    /// </summary>
+    private void SyncOverlayInputRegion()
+    {
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        LinuxPresenter.SymptomInfoOpenHint = infoState || tutorialState || calibrationState || feedbackState;
+#elif UNITY_STANDALONE_OSX
+        if (Application.isPlaying)
+            Kirurobo.UniWindowController.current.IsFeedbackState =
+                infoState || tutorialState || calibrationState || feedbackState;
+#endif
     }
 
     private static TransparentWindow _instance;
@@ -374,6 +424,8 @@ public class TransparentWindow : MonoBehaviour {
         {
             Debug.LogWarning("TransparentWindow: the window was recreated; re-acquiring its handle.");
             hWnd = IntPtr.Zero;
+            OwnWindow = IntPtr.Zero;
+            VisSim.ViewingGeometry.WindowHandle = IntPtr.Zero;
             _appliedOnce = false;
         }
 
@@ -389,6 +441,9 @@ public class TransparentWindow : MonoBehaviour {
         // passed 0,0,0,0 with no flags, which asks Windows to move the window to
         // the origin and resize it to nothing.
         SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+
+        OwnWindow = hWnd;
+        VisSim.ViewingGeometry.WindowHandle = hWnd;
 
         Debug.Log($"TransparentWindow: window 0x{hWnd.ToInt64():X} acquired after {_acquireAttempts} " +
                   $"retries (ex-style 0x{GetWindowLong(hWnd, GWL_EXSTYLE):X}); clickthrough is active.");
@@ -422,10 +477,34 @@ public class TransparentWindow : MonoBehaviour {
         Debug.Log($"TransparentWindow: NSWindow 0x{nsWindow.ToInt64():X} acquired after {_acquireAttempts} " +
                   "retries; clickthrough is active and the window composites from framebuffer alpha.");
         return true;
+#elif UNITY_STANDALONE_LINUX
+        // Linux overlay integration is not implemented yet, and saying so clearly beats
+        // the generic acquisition error, whose advice is wrong here. The Wayland-native
+        // design (layer-shell presenter + portal capture) is specified in
+        // docs/LINUX_PORT.md; Unity's own window cannot become a layer surface, so the
+        // overlay path on Linux is a separate native component, not a P/Invoke branch.
+        if (!_linuxNoticeShown)
+        {
+            _linuxNoticeShown = true;
+            string wayland = System.Environment.GetEnvironmentVariable("WAYLAND_DISPLAY");
+            string x11 = System.Environment.GetEnvironmentVariable("DISPLAY");
+            string session = System.Environment.GetEnvironmentVariable("XDG_SESSION_TYPE");
+            Debug.LogWarning(
+                "TransparentWindow: Linux support is a work in progress -- the overlay cannot yet " +
+                "be transparent or click-through on this platform. " +
+                $"Session type: '{session ?? "?"}', Wayland display: '{wayland ?? "none"}', " +
+                $"X11/XWayland display: '{x11 ?? "none"}'. See docs/LINUX_PORT.md for the plan. " +
+                "Ctrl+Alt+Q quits.");
+        }
+        return false;
 #else
         return false;
 #endif
     }
+
+#if UNITY_STANDALONE_LINUX
+    private bool _linuxNoticeShown;
+#endif
 
 #if UNITY_STANDALONE_OSX
     /// <summary>
@@ -497,12 +576,25 @@ public class TransparentWindow : MonoBehaviour {
         int h = Display.main.systemHeight;
         if (w <= 0 || h <= 0) return;
 
-        if (Screen.width != w || Screen.height != h ||
-            Screen.fullScreenMode != FullScreenMode.FullScreenWindow)
+        // Borderless full screen everywhere except Wayland, where it is actively harmful.
+        //
+        // A fullscreen surface tells the compositor that nothing behind it can be seen, so
+        // it stops painting the desktop underneath -- and a transparent fullscreen window
+        // then composites over black rather than over the user's screen. That is
+        // compositor policy, not a bug, and it defeats the entire overlay. A window the
+        // size of the display, not marked fullscreen, gets the same geometry and keeps the
+        // desktop behind it.
+#if UNITY_STANDALONE_LINUX
+        const FullScreenMode wanted = FullScreenMode.Windowed;
+#else
+        const FullScreenMode wanted = FullScreenMode.FullScreenWindow;
+#endif
+
+        if (Screen.width != w || Screen.height != h || Screen.fullScreenMode != wanted)
         {
             Debug.Log($"TransparentWindow: overlay geometry was {Screen.width}x{Screen.height} " +
-                      $"({Screen.fullScreenMode}); restoring {w}x{h} FullScreenWindow.");
-            Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow);
+                      $"({Screen.fullScreenMode}); restoring {w}x{h} {wanted}.");
+            Screen.SetResolution(w, h, wanted);
         }
 #endif
     }

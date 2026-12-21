@@ -23,16 +23,19 @@ namespace VipSim.Review
         [JsonProperty("started")] public DateTimeOffset Started;
         [JsonProperty("app_version")] public string AppVersion = "";
         [JsonProperty("findings")] public List<Finding> Findings = new List<Finding>();
+        /// <summary>The highest number given out so far, deleted findings included.</summary>
+        [JsonProperty("last_number")] public int LastNumber;
 
         /// <summary>F01, F02, ... never reusing a number, so a deleted finding's files stay unambiguous.</summary>
         public string NextId()
         {
-            int max = 0;
+            int max = LastNumber; // 0 in files from before it was stored
             foreach (var f in Findings)
                 if (f.Id != null && f.Id.Length > 1 &&
                     int.TryParse(f.Id.Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
                     max = Math.Max(max, n);
-            return "F" + (max + 1).ToString("00", CultureInfo.InvariantCulture);
+            LastNumber = max + 1;
+            return "F" + LastNumber.ToString("00", CultureInfo.InvariantCulture);
         }
     }
 

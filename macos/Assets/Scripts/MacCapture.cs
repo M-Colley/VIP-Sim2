@@ -96,6 +96,9 @@ public class MacCapture : MonoBehaviour
 
     public void Init()
     {
+        // The Enable switch calls this when it goes off as well, right after it has hidden this
+        // object: the capture session that OnDisable had just ended was started again.
+        if (!gameObject.activeInHierarchy) return;
 
         DesktopCapture2.Init();
 

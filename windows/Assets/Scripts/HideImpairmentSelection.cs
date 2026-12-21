@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
+#if !UNITY_STANDALONE_OSX
 using uWindowCapture;
+#endif
 
 public class HideImpairmentSelection : MonoBehaviour
 {
@@ -43,12 +45,19 @@ public class HideImpairmentSelection : MonoBehaviour
 
     [SerializeField] Image settingWheel;
 
+#if UNITY_STANDALONE_OSX
+    [Tooltip("Empty: the panel does not wait for a capture to run.")]
+    [SerializeField] MacCapture macCapture;
+#endif
+
     void Update()
     {
-#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+#if UNITY_STANDALONE_OSX
+        bool hasActiveWindow = VipSimDiagnostics.ForceMenusVisible || macCapture == null || macCapture.isRunning;
+#elif UNITY_STANDALONE_LINUX && !UNITY_EDITOR
         // See HideMenu: reading UwcWindowList instantiates the Win32 capture manager,
-        // which throws on every P/Invoke here. No capture on Linux yet, so no window.
-        bool hasActiveWindow = false;
+        // which throws on every P/Invoke here.
+        bool hasActiveWindow = LinuxCapture.Status == LinuxCapture.State.Streaming;
 #else
         bool hasActiveWindow = UwcWindowList.thereIsActiveWindow;
 #endif

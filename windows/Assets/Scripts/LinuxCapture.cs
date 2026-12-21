@@ -74,6 +74,15 @@ public class LinuxCapture : MonoBehaviour
         if (rc != 0) Debug.LogWarning($"[LinuxCapture] capture request failed ({rc}): {Message}");
     }
 
+    /// <summary>Ask again: another source, or a first one after the picker was cancelled.</summary>
+    public static void ChooseSource()
+    {
+        if (_instance == null || !_instance._available) return;
+        _instance._requested = true;
+        vipsim_capture_stop();
+        RequestSource();
+    }
+
     private bool _requested;
 
     private void Awake() => _instance = this;
@@ -112,7 +121,7 @@ public class LinuxCapture : MonoBehaviour
         // its place -- which means there is no list to click, and something has to ask for
         // it. Asking during the tutorial would put a system dialog over the explanation of
         // what the tool does, so it waits for that to close.
-        if (!_requested && !FirstRunTutorial.IsOpen)
+        if (!_requested && !FirstRunTutorial.IsOpenOrDue)
         {
             _requested = true;
             Debug.Log("[LinuxCapture] asking the compositor for a source -- on Wayland its " +

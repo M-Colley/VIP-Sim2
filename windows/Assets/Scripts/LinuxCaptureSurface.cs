@@ -83,6 +83,9 @@ public class LinuxCaptureSurface : MonoBehaviour
         {
             _shown = tex;
             _renderer.material.mainTexture = tex;
+            // PipeWire delivers the top row first, Unity's textures start at the bottom.
+            _renderer.material.mainTextureScale = new Vector2(1f, -1f);
+            _renderer.material.mainTextureOffset = new Vector2(0f, 1f);
             _renderer.enabled = true;
             Debug.Log($"[LinuxCaptureSurface] showing {tex.width}x{tex.height}.");
         }
@@ -99,11 +102,10 @@ public class LinuxCaptureSurface : MonoBehaviour
         _quad.localScale = new Vector3(w, h, 1f);
         _quad.localPosition = new Vector3(0f, 0f, _cam.nearClipPlane + 0.01f);
 
-        // Turned to face the camera. Unity's Quad primitive is built in the XY plane with
-        // its normal along -Z, so parented in front of a camera that looks down +Z it
-        // presents its back face and is culled: the surface exists, reports its size, and
-        // draws nothing.
-        _quad.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        // Not turned. Unity's Quad has its normal along -Z, which already faces a camera that
+        // looks along +Z. It was rotated by 180 degrees, so the camera saw the culled back
+        // face: the stream was healthy and nothing was drawn.
+        _quad.localRotation = Quaternion.identity;
 
         // One report, a couple of seconds in, of what is actually being drawn. The centre
         // pixel is the useful half: a capture that is entirely black is not necessarily

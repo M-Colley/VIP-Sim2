@@ -53,8 +53,6 @@ public class UwcWindowListItem : MonoBehaviour
 
         if (_exeIcon != null) {
             icon.texture = _exeIcon;
-        } else if (!window.hasIconTexture && !window.isIconic) {
-            icon.texture = window.texture;
         } else {
             icon.texture = window.iconTexture;
         }
