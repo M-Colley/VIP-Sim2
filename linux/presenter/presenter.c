@@ -23,7 +23,9 @@
 #include "host.h"
 
 #include <errno.h>
-#include <poll.h>
+#include <signal.h>
+#include <time.h>
+#include <sys/prctl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
@@ -636,6 +638,25 @@ static const struct wl_registry_listener registry_listener = {
 
 // ---------------------------------------------------------------- main
 
+/// Wait for the player to follow, and end it if it does not.
+///
+/// It quits when its compositor is gone, but it has been seen to hang on the way out. Its
+/// window lived in here, so what stays behind is a process nobody can see, with the screen
+/// capture or the camera still open.
+static void end_player(void)
+{
+    const struct timespec tick = { 0, 100 * 1000 * 1000 };
+    for (int i = 0; g_child > 0 && i < 50; i++) {
+        if (waitpid(g_child, NULL, WNOHANG) != 0) { g_child = 0; return; }
+        if (i == 30) {
+            printf("[presenter] the player does not quit; ending it.\n");
+            kill(g_child, SIGTERM);
+        }
+        nanosleep(&tick, NULL);
+    }
+    if (g_child > 0) { kill(g_child, SIGKILL); waitpid(g_child, NULL, 0); g_child = 0; }
+}
+
 int main(int argc, char **argv)
 {
     // Line-buffer stdout. VIP-Sim launches this process with its output on a pipe so the
@@ -695,7 +716,8 @@ int main(int argc, char **argv)
     }
 
     if (!g_force_test_pattern && !open_producer())
-        printf("[presenter] no VIP-Sim frames yet; showing the alpha test pattern.\n");
+        printf("[presenter] no VIP-Sim frames yet; %s.\n",
+               host_mode ? "the overlay stays transparent until there are" : "showing the alpha test pattern");
 
     g_surface = wl_compositor_create_surface(g_compositor);
     g_layer_surface = zwlr_layer_shell_v1_get_layer_surface(
@@ -721,8 +743,13 @@ int main(int argc, char **argv)
     // compositor and its role is fixed. So the presenter is the parent: it knows its own
     // socket name, which is the one thing the player needs and cannot discover.
     if (exec_player) {
+        pid_t self = getpid();
         pid_t pid = fork();
         if (pid == 0) {
+            // If this process is killed, the kernel ends the player.
+            prctl(PR_SET_PDEATHSIG, SIGTERM);
+            if (getppid() != self) _exit(1);
+
             setenv("WAYLAND_DISPLAY", vipsim_host_socket(), 1);
             setenv("VIPSIM_HOSTED", "1", 1);
 
@@ -819,6 +846,7 @@ int main(int argc, char **argv)
         if (g_child > 0) {
             if (waitpid(g_child, NULL, WNOHANG) == g_child) {
                 printf("[presenter] the player exited; closing the overlay.\n");
+                g_child = 0;
                 break;
             }
         } else if (getppid() != g_parent) {
@@ -828,6 +856,7 @@ int main(int argc, char **argv)
     }
 
     vipsim_host_stop();
+    end_player();
 
     if (g_prod_map) munmap(g_prod_map, g_prod_size);
     wl_display_disconnect(display);

@@ -8,6 +8,7 @@
 #
 # Requires: sway, grim, and a build of both halves (./build.sh, and a Linux player).
 # Usage: run-hosted-test.sh <player dir> [seconds]
+#        VIPSIM_CLICKS="640,188 400,260" clicks there as well, five seconds apart, after the panel opened
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 PLAYER_DIR=${1:-}
@@ -103,6 +104,14 @@ swaymsg seat - cursor press button1 > /dev/null 2>&1
 sleep 1
 swaymsg seat - cursor release button1 > /dev/null 2>&1
 sleep 5
+for c in ${VIPSIM_CLICKS:-}; do
+    swaymsg seat - cursor set \${c%,*} \${c#*,} > /dev/null 2>&1
+    sleep 1
+    swaymsg seat - cursor press button1 > /dev/null 2>&1
+    sleep 1
+    swaymsg seat - cursor release button1 > /dev/null 2>&1
+    sleep 5
+done
 
 grim $OUT/screen.png 2>/dev/null
 swaymsg -t get_tree > $OUT/tree.json 2>/dev/null
@@ -122,6 +131,16 @@ export XDG_CURRENT_DESKTOP=sway
 
 timeout $((RUN_FOR + 90)) dbus-run-session -- sway -c "$OUT/sway.conf" > "$OUT/sway.log" 2>&1
 
+# Nobody could see or close a player that outlives its presenter.
+sleep 6
+echo "=== is the player still running after the session ended? ==="
+left=0
+for p in /proc/[0-9]*; do
+    [ "$(readlink "$p/cwd" 2>/dev/null)" = "$(readlink -f "$PLAYER_DIR")" ] || continue
+    left=1; echo "  LEFT RUNNING: $(tr '\0' ' ' < "$p/cmdline" | cut -c1-80)"; kill -9 "${p#/proc/}"
+done
+[ "$left" = 0 ] && echo "  NO"
+echo
 echo "=== the presenter and its compositor ==="
 grep -aE "^\[(host|presenter)\]" "$OUT/presenter.log" 2>/dev/null | head -16
 echo

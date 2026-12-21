@@ -6,6 +6,9 @@
 // That second behaviour is the one worth testing anywhere, because it is what a user with
 // an unusual setup will meet.
 //
+// Halfway through it asks for a source again. The first one has to go on until then, and
+// frames have to arrive afterwards under numbers the caller has not seen.
+//
 // Usage: testcapture [seconds]
 
 #include <stdio.h>
@@ -74,10 +77,21 @@ int main(int argc, char **argv)
     unsigned last = 0, frames = 0, blank = 0;
     unsigned char *buf = NULL, *keep = NULL;
     int w = 0, h = 0, bw = 0, bh = 0, have_keep = 0;
+    unsigned before = 0, after = 0, seen_max = 0;
+    int replaced = 0;
 
     for (int i = 0; i < seconds * 20; i++) {
         struct timespec ts = { 0, 50 * 1000 * 1000 };
         nanosleep(&ts, NULL);
+
+        if (i == seconds * 10) {
+            printf("start again, replacing the source...\n");
+            rc = vipsim_capture_start();
+            printf("  rc=%d  state=%s  message: %s\n", rc, state_name(vipsim_capture_state()),
+                   vipsim_capture_message());
+            replaced = 1;
+            if (rc != 0 || vipsim_capture_state() != 2) { printf("FAIL replacing\n"); return 1; }
+        }
 
         if (vipsim_capture_frame_size(&w, &h) != 0) continue;
         if (!buf) {
@@ -91,6 +105,9 @@ int main(int argc, char **argv)
         w = bw; h = bh;
         unsigned seq = vipsim_capture_copy_frame(buf, w * 4, w, h, 0);
         if (seq && seq != last) {
+            if (replaced && seq <= seen_max) { printf("FAIL frame number %u again\n", seq); return 1; }
+            if (seq > seen_max) seen_max = seq;
+            if (replaced) after++; else before++;
             last = seq;
             frames++;
             if (is_blank(buf, w, h)) {
@@ -117,6 +134,7 @@ int main(int argc, char **argv)
 
     printf("\n%u distinct frames in %d seconds (%dx%d), %u of them blank\n",
            frames, seconds, w, h, blank);
+    printf("%u before and %u after the source was replaced\n", before, after);
 
     // Say what was in the last frame that had content, and leave it on disk to be looked
     // at. The pixels are the proof; the frame count only shows the plumbing moved bytes.
