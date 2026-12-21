@@ -1,6 +1,6 @@
 # VIP-Sim regression checklist
 
-Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 73 of them.
+Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 75 of them.
 
 Work through them on the packaged download rather than on a build made locally: two of the faults here only existed in the archive.
 
@@ -384,6 +384,22 @@ The toolbar is six unlabelled glyphs. Everything that explains it has broken at 
 - **Do:** Select a window and look at the toolbar.
 - **Expect:** Load, Save, gaze source, symptoms, calibrate, minimise, exit. No gear.
 - **Has failed as:** A Settings dialog offered X-Offset, Y-Offset and Zoom, for when the automatic detection of the window size was unsuccessful. It outlived the problem, and did damage while it did: settingsOpen was set when the dialog opened and cleared only by Abort, so after one Apply it rewrote the capture plane's position and size ten times a second for the rest of the session, from fields nobody could see. One user log showed a stale -1.28 world-unit offset -- 1280 pixels -- still being applied. Removing the dialog and its toolbar button had to be a single act: the button suppressed click-through and only the dialog restored it, so removing either alone locks the desktop.
+
+### E9. A click in a dialog stays in the dialog
+
+*All platforms*
+
+- **Do:** Select no window. Press F1 and click each of the four tabs, then Help & updates → Show the tutorial, and click Next.
+- **Expect:** The window list behind the dialog does not change and no capture starts.
+- **Has failed as:** The right-hand tab lies over the window list. The click also chose the window listed there, and VIP-Sim began to capture it.
+
+### E10. Sliders show their value
+
+*All platforms*
+
+- **Do:** Open the settings of Vision Loss, Peripheral, set the radius to 10.0, press the camera button and open the report.
+- **Expect:** The label reads “Radius: 10.0°” and the report says 10 degrees of visual angle.
+- **Has failed as:** The sliders had no numbers, so a field of ten degrees could not be set.
 
 ## F — Profiles
 

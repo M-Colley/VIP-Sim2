@@ -530,6 +530,26 @@ GROUPS = [
                         "button suppressed click-through and only the dialog restored it, so "
                         "removing either alone locks the desktop.",
             },
+            {
+                "id": "E9",
+                "title": "A click in a dialog stays in the dialog",
+                "plat": ALL,
+                "do": "Select no window. Press F1 and click each of the four tabs, then Help & "
+                      "updates \u2192 Show the tutorial, and click Next.",
+                "expect": "The window list behind the dialog does not change and no capture starts.",
+                "fail": "The right-hand tab lies over the window list. The click also chose the "
+                        "window listed there, and VIP-Sim began to capture it.",
+            },
+            {
+                "id": "E10",
+                "title": "Sliders show their value",
+                "plat": ALL,
+                "do": "Open the settings of Vision Loss, Peripheral, set the radius to 10.0, press "
+                      "the camera button and open the report.",
+                "expect": "The label reads \u201cRadius: 10.0\u00b0\u201d and the report says 10 degrees of "
+                          "visual angle.",
+                "fail": "The sliders had no numbers, so a field of ten degrees could not be set.",
+            },
         ],
     },
     {

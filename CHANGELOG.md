@@ -61,6 +61,9 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 - **Only the selected window is captured.** Each window in the list was captured once for its
   preview.
 - **The update check** can be switched off in the Help tab.
+- **A click in a dialog stays in the dialog.** A tab of the F1 panel, the tutorial and the gaze
+  calibration also passed the click to the window list behind them, and VIP-Sim began to capture
+  the window listed there.
 - **Research logging** without upload keeps the session's record on the machine. It was discarded.
 
 ### Added
@@ -70,6 +73,8 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 - **`docs/policy.schema.json`** describes `policy.json` for editors and validation.
 - **`licenses/`** in every release, with the notices of MediaPipe, Unity's inference package,
   Json.NET and the fonts. `THIRD-PARTY-NOTICES.md` names eight components it had left out.
+- **Every slider shows its value**, with the unit where there is one. The value on the slider is
+  the value in the saved profile and in the report.
 - **A photosensitivity warning** in the first-run pages, the symptom reference and the documents.
   `tools/measure_flicker.py` measures the visual aura against the flash limit of WCAG 2.3.1.
 - **`tools/sign-windows.ps1 -Thumbprint`** signs with a certificate on a hardware token.
@@ -80,8 +85,11 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   map is cached, in-filling no longer copies its texture through the CPU, and moving a floater
   slider rebuilds the texture once. The five-second diagnostics, which read back the whole
   screen, run only with `-vipsim-dev`.
+- **Reports and tickets use the names of the settings panel**: "Radius 2 degrees of visual angle"
+  for `radius_deg 2`. Small values keep five decimal places. An empty product or reviewer is
+  left out of the ticket text.
 - **One source for both projects.** Twelve scripts had drifted apart between `windows/` and
-  `macos/`. `tools/sync-shared.py` copies shared files and CI compares all 135 of them.
+  `macos/`. `tools/sync-shared.py` copies shared files and CI compares all 137 of them.
 - **CI compiles the Linux presenter** and tests its nested compositor.
 - **macOS 12.3** is the minimum in the application's own metadata. The capture library needs it.
 

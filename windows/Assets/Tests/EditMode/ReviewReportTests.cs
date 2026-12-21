@@ -102,6 +102,21 @@ namespace VipSim.Tests
         }
 
         [Test]
+        public void TicketsUseTheNamesOfTheSettingsPanel()
+        {
+            var s = Sample();
+            string csv = ReviewReportWriter.Csv(s);
+            StringAssert.Contains("Acuity loss 0.7 logMAR", csv);
+            StringAssert.DoesNotContain("amp_deg", csv);
+            StringAssert.DoesNotContain("amp_deg", ReviewReportWriter.Html(s, DateTimeOffset.UnixEpoch));
+
+            s.Product = s.Reviewer = "";
+            csv = ReviewReportWriter.Csv(s);
+            StringAssert.DoesNotContain("Product:", csv);
+            StringAssert.DoesNotContain("Reviewer:", csv);
+        }
+
+        [Test]
         public void EveryCriterionIdIsUnique()
         {
             var ids = ReviewCatalog.Criteria.Select(c => c.Id).ToList();

@@ -146,7 +146,7 @@ namespace VipSim.Review
             switch (v.Type)
             {
                 case JTokenType.Float:
-                    return ((double)v).ToString("0.###", CultureInfo.InvariantCulture);
+                    return ((double)v).ToString("0.#####", CultureInfo.InvariantCulture);
                 case JTokenType.Integer:
                     return ((long)v).ToString(CultureInfo.InvariantCulture);
                 case JTokenType.Boolean:

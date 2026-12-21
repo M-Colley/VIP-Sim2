@@ -65,6 +65,15 @@ namespace VipSim.Tests
         }
 
         [Test]
+        public void EveryAdjustableParameterHasALabel()
+        {
+            Manager(out var effects);
+            var missing = effects.SelectMany(e => Saved(e).Select(f => e.GetType().Name + "." + f.Name))
+                .Where(n => !VipSim.Review.ReviewCatalog.HasParameterLabel(n.Substring(n.IndexOf('.') + 1)));
+            CollectionAssert.IsEmpty(missing, "add these to ReviewCatalog.Parameters");
+        }
+
+        [Test]
         public void EveryAdjustableParameterSurvivesSaveAndLoad()
         {
             var saver = Manager(out var saved);

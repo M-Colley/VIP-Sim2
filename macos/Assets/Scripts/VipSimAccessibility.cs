@@ -66,6 +66,9 @@ public class VipSimAccessibility : MonoBehaviour
             SymptomInfo.ToggleDisplaySettings();
         }
 
+        // A dialog is in front; the controls behind it are out of reach until it closes.
+        if (InterfaceBlocker.Active) return;
+
         // Tab moves through the interface in reading order. Unity's navigation handles the
         // arrow keys but not Tab, which is the key most people reach for first -- and it is
         // the only one that gives a predictable order rather than a spatial guess.

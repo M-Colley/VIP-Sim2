@@ -291,6 +291,9 @@ public class TransparentWindow : MonoBehaviour {
     /// </summary>
     private void SyncOverlayInputRegion()
     {
+        // The questionnaire is uGUI and needs its clicks; the other three are IMGUI.
+        InterfaceBlocker.Set(infoState || tutorialState || calibrationState);
+
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
         LinuxPresenter.SymptomInfoOpenHint = infoState || tutorialState || calibrationState || feedbackState;
 #elif UNITY_STANDALONE_OSX

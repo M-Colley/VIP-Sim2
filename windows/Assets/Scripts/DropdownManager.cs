@@ -4,7 +4,9 @@ using UnityEngine.UI;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using VipSim.Review;
 using static VisSim.myBloom;
 
 public class DropdownManager : MonoBehaviour
@@ -226,7 +228,7 @@ public class DropdownManager : MonoBehaviour
             labelObject.transform.SetParent(uiContainer, false);
             TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
             label.font = LiberationSansFont;
-            label.text = renameToReadableParameter(field.Name);
+            label.text = ReviewCatalog.ParameterLabel(field.Name);
             label.fontSize = fontSize;
             label.color = labelColor;
             label.rectTransform.sizeDelta = new Vector2(labelWidth, 30); // Adjust size as needed
@@ -235,7 +237,7 @@ public class DropdownManager : MonoBehaviour
             // Create appropriate UI element based on the field type
             if (field.FieldType == typeof(float))
             {
-                CreateSlider(field, script);
+                CreateSlider(field, script, label);
             }
             else if (field.FieldType == typeof(bool))
             {
@@ -248,58 +250,22 @@ public class DropdownManager : MonoBehaviour
         }
     }
 
-    private static readonly Dictionary<string, string> Mappings = new Dictionary<string, string>()
+    /// <summary>
+    /// Decimal places that divide a range into 100 to 1000 steps: 2.0 of 20 degrees, 0.0125
+    /// of 0.05.
+    /// </summary>
+    private static int Decimals(float min, float max) =>
+        Mathf.Clamp(2 - Mathf.FloorToInt(Mathf.Log10(Mathf.Max(max - min, 1e-5f))), 0, 6);
+
+    private static string WithValue(FieldInfo field, float value, int decimals)
     {
-        { "radius_deg", "Radius, degrees (-/+)" },
-        { "logMAR", "Acuity loss, logMAR (-/+)" },
-        { "anomType", "Type" },
-        { "Brightness", "Brightness (-/+)" },
-        { "Contrast", "Contrast (-/+)" },
-        { "Gamma", "Gamma (-/+)" },
-        { "severityIndex", "Severity (-/+)" },
-        { "foveat_d", "Frequency (-/+)" }, 
-        { "rise_d", "Speed (-/+)" }, 
-        { "rise_exp", "Fade (-/+)" }, 
-        { "amp_deg", "Range (-/+)" },
-        { "floaterType", "Type" },
-        { "floaterSize", "Floater Size (-/+)" },
-        { "floaterDensity", "Floater Density (-/+)" },
-        { "circleRadius", "Radius (-/+)" },
-        { "Speed", "Speed (-/+)" },
-        { "displacementAmount", "Severity (-/+)" },
-        { "vortexRadius", "Radius (-/+)" },
-        { "suctionStrength", "Strength (-/+)" },
-        { "innerCircleRadius", "Radius (-/+)" },
-        { "noiseAmount", "Noise (-/+)" },
-        { "fadeWidth", "Fade (-/+)" },
-        { "opacity", "Opacity (-/+)" },
-        { "radius", "Spawn Radius (-/+)" },
-        { "starRadius", "Star Size (-/+)" },
-        { "fadeInDuration", "Fade-in Duration (-/+)" },
-        { "fadeOutDuration", "Fade-out Duration (-/+)" },
-        { "pixelRadius", "Strength (-/+)" },
-        { "intensity", "Intensity (-/+)" },
-        { "blurSize", "Size (-/+)" },
-        { "Strength", "Strength (-/+)" },
-        { "Frequency", "Frequency (-/+)" },
-        { "Amplitude", "Amplitude (-/+)" },
-        { "threshold", "Threshold (-/+)" },
-        { "gazeContingent", "Follow Gaze" },
-        { "useFrosting", "Frosting" }
-    };
-    private string renameToReadableParameter(string name)
-    {
-        if (Mappings.TryGetValue(name, out string rightValue))
-        {
-            return rightValue;
-        }
-        else
-        {
-            return name;
-        }
+        string unit = ReviewCatalog.UnitFor(field.Name);
+        return ReviewCatalog.ParameterLabel(field.Name) + ": " +
+               value.ToString("F" + decimals, CultureInfo.InvariantCulture) +
+               (unit == null ? "" : unit.StartsWith("degrees") ? "\u00b0" : " " + unit);
     }
 
-    void CreateSlider(FieldInfo field, MonoBehaviour script)
+    void CreateSlider(FieldInfo field, MonoBehaviour script, TextMeshProUGUI label)
     {
         // Check if the field has a RangeAttribute
         RangeAttribute rangeAttribute = field.GetCustomAttribute<RangeAttribute>();
@@ -322,7 +288,16 @@ public class DropdownManager : MonoBehaviour
         // minimum -- a workaround for myBlur storing its slider inverted, which it no longer
         // does -- so the panel disagreed with the running effect and the first nudge jumped it.
         slider.value = Convert.ToSingle(field.GetValue(script));
-        slider.onValueChanged.AddListener(delegate (float value) { OnSliderValueChanged(field, script, value); });
+        // The number beside the name is the number in the effect, in a saved profile and in a
+        // report: what the slider delivers is rounded to the digits shown.
+        int decimals = Decimals(minValue, maxValue);
+        label.text = WithValue(field, slider.value, decimals);
+        slider.onValueChanged.AddListener(delegate (float value)
+        {
+            value = (float)Math.Round(value, decimals);
+            label.text = WithValue(field, value, decimals);
+            OnSliderValueChanged(field, script, value);
+        });
 
         // Add background image
         GameObject background = new GameObject("Background");
