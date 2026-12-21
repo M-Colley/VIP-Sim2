@@ -10,8 +10,8 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 ### Fixed: simulation
 
 - **Peripheral loss, detail loss, central loss and cataract cover the window completely.** The
-  sharp window behind the overlay shone through them: at full severity through 65 percent of its
-  area with peripheral loss and through 47 percent with detail loss.
+  sharp window behind the overlay shone through them: at full severity through 64 percent of its
+  area with peripheral loss and through 29 percent with detail loss.
 - **Effects no longer brighten the desktop around the captured window.** Blur, floaters, bloom,
   double vision, vortex, frost and flickering stars wrote colour into transparent pixels, which
   Windows adds to the desktop.
