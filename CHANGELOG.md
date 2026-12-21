@@ -7,6 +7,78 @@ All notable changes to VIP-Sim are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Fixed: simulation
+
+- **Effects no longer brighten the desktop around the captured window.** Floaters, bloom,
+  double vision, vortex, frost and flickering stars wrote colour into transparent pixels, which
+  Windows adds to the desktop.
+- **Contrast** is computed on the colour itself. On partly transparent pixels it was computed on
+  the premultiplied value.
+- **Severity 1 is severe.** For contrast, teichopsia and floaters, a profile's `severity` ended at
+  one percent, or beyond the slider.
+- **Shapes keep their proportions** on every screen: detail loss draws square cells and the
+  distortion map no longer stretches with the aspect ratio. Frost is centred.
+- **Portrait monitors** report their width, so degrees of visual angle are right on them. The
+  height was used.
+- **Eye tremor** moves the picture before the gaze-contingent effects are drawn. A scotoma shook
+  with the picture.
+
+### Fixed: application
+
+- **Profiles keep every parameter.** Eleven that the settings panel offers were lost on saving. A
+  profile that is given at start is no longer switched off when the first window is picked, and one
+  saved without effects loads and switches all effects off.
+- **Opening an effect's settings** no longer changes the type of the effect whose settings were
+  open before.
+- **Review notes are saved a second after the last keystroke.** They were saved when the panel
+  closed. A failed save is shown in the Review tab and retried, and a new review starts only once
+  the old one is on disk. Deleting the last finding also deletes it from the files, and its number
+  is not given out again.
+- **`findings.csv`** opens in Excel with correct umlauts, and a note that starts with `=` stays
+  text.
+- **The finding's image** ends at the window's visible edge.
+- **F2** opens the display and text settings. It switched a value that nothing read.
+- **Frame rate** returns to 60 after eye tracking is switched off. It stayed at 30.
+- **macOS:** the webcam no longer starts with the application. The Enable switch brings the
+  effects back, dialogs and panels receive clicks, the parameters disappear with their effect, and
+  switching off ends the capture.
+- **Linux:** the captured picture is visible, the effect list appears once a source is chosen, F1
+  has a button to choose another source, dialogs receive clicks, and the source picker waits for
+  the tutorial. The overlay follows changes of the display's resolution, and no test pattern shows
+  while VIP-Sim starts.
+
+### Fixed: privacy and policy
+
+- **A policy file that cannot be read** switches the update check, the webcam and telemetry off,
+  and the Help tab says so. It was ignored. On a machine with a policy file, `--policy` no longer
+  replaces it.
+- **Logs leave out window titles, the pointer position and whether someone sits at the screen.**
+  With `-vipsim-dev` they contain the last two.
+- **Only the selected window is captured.** Each window in the list was captured once for its
+  preview.
+- **The update check** can be switched off in the Help tab.
+- **Research logging** without upload keeps the session's record on the machine. It was discarded.
+
+### Added
+
+- **`VIP-Sim-Windows-x64.msi`**, an installer for all users that Intune, Group Policy and
+  Configuration Manager deploy without a script.
+- **`docs/policy.schema.json`** describes `policy.json` for editors and validation.
+- **`licenses/`** in every release, with the notices of MediaPipe, Unity's inference package,
+  Json.NET and the fonts. `THIRD-PARTY-NOTICES.md` names eight components it had left out.
+- **`tools/sign-windows.ps1 -Thumbprint`** signs with a certificate on a hardware token.
+
+### Changed
+
+- **Less work per frame.** Blur renders at half resolution from a radius of 6 pixels, the distortion
+  map is cached, in-filling no longer copies its texture through the CPU, and moving a floater
+  slider rebuilds the texture once. The five-second diagnostics, which read back the whole
+  screen, run only with `-vipsim-dev`.
+- **One source for both projects.** Twelve scripts had drifted apart between `windows/` and
+  `macos/`. `tools/sync-shared.py` copies shared files and CI compares all 135 of them.
+- **CI compiles the Linux presenter** and tests its nested compositor.
+- **macOS 12.3** is the minimum in the application's own metadata. The capture library needs it.
+
 ### Removed
 
 - **`Exocortex.DSP.dll` and `zxing.unity.dll`** from both projects. No script, scene, prefab or

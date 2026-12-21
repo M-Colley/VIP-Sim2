@@ -14,11 +14,11 @@ Work through them on the packaged download rather than on a build made locally: 
 
 The F1 panel has **Copy diagnostics path**, which puts the folder on the clipboard.
 
-Three lines matter:
+Three lines matter. A release build logs the first two when they change. With `-vipsim-dev` they repeat every five seconds, and an `ALPHA` line reports how much of the overlay is transparent.
 
 ```
-[VipSimDiagnostics] CAPTURE 'Title' rect=(x,y,WxH) ... mode=WindowsGraphicsCapture
-[VipSimDiagnostics] ALPHA 1920x1080 mean=... transparent=76.7% ... | enabled(2): myDistortionMap(L),myFieldLoss(L)
+[VipSimDiagnostics] CAPTURE window 12 rect=(x,y,WxH) ... mode=WindowsGraphicsCapture
+[VipSimDiagnostics] ROWS list=shown paramsPanel=closed 18 listed, 2 shown on: ... | enabled(2): myDistortionMap(L),myFieldLoss(L)
 [ConditionProfile] p1: applied 26 of 51 parameters
 ```
 
@@ -29,8 +29,8 @@ Three lines matter:
 Four different faults produce the same sentence — *the effects do not work*. This is how to separate them before writing the report:
 
 1. **No `CAPTURE` line in the log.** No window has been selected. Nothing is wrong.
-2. **`enabled(0)` in the `ALPHA` line.** No effect is switched on — the fault is in the interface, not the simulation. Compare it with the `ROWS` line: if the list says a symptom is on and `enabled` does not name it, the interface and the simulation disagree, and that disagreement is itself the bug.
-3. **Effects enabled, and `opaque` around 20–25%.** The overlay is drawing only its own panel: the captured image is empty. This is a capture fault — read `mode=` on the `CAPTURE` line and see C1.
+2. **`enabled(0)` in the `ROWS` line.** No effect is switched on — the fault is in the interface, not the simulation. If the first half of the line says a symptom is on and `enabled` does not name it, the interface and the simulation disagree, and that disagreement is itself the bug.
+3. **Effects enabled, and `opaque` around 20–25% in the `ALPHA` line (`-vipsim-dev`).** The overlay is drawing only its own panel: the captured image is empty. This is a capture fault — read `mode=` on the `CAPTURE` line and see C1.
 4. **The whole screen washed grey or black.** An alpha fault in an effect shader; see D3.
 
 ## How to report a failure
@@ -211,7 +211,7 @@ This is where the most expensive fault in the project lives, and it depends enti
 
 ## D — The effects themselves
 
-Read the ALPHA line in the log alongside these — it names every effect that is actually enabled, which settles most arguments about whether an effect ran.
+Read the ROWS line in the log alongside these — it names every effect that is actually enabled, which settles most arguments about whether an effect ran.
 
 ### D1. Every effect visibly does something
 
@@ -235,7 +235,7 @@ Read the ALPHA line in the log alongside these — it names every effect that is
 
 - **Do:** Switch on several effects at once, especially the vision-loss ones.
 - **Expect:** The simulation is drawn over the desktop, not instead of it.
-- **Has failed as:** Four separate shaders mangled the framebuffer alpha, each producing a different flavour of the same fault: a dimming sweep, a grey wash, and a black screen. Measure rather than eyeball — the ALPHA line in the log gives the numbers.
+- **Has failed as:** Four separate shaders mangled the framebuffer alpha, each producing a different flavour of the same fault: a dimming sweep, a grey wash, and a black screen. Measure rather than eyeball — with `-vipsim-dev` the ALPHA line in the log gives the numbers.
 
 ### D4. The effect list appears once a window is selected
 

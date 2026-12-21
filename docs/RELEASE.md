@@ -61,15 +61,16 @@ Find your identity string with `security find-identity -v -p codesigning`.
 
 ## 3. Windows signing  *(~200–400 USD/year)*
 
-1. Buy a code-signing certificate from a CA (DigiCert, Sectigo, SSL.com and others).
-   An **EV** certificate carries SmartScreen reputation immediately; a standard **OV** one
-   accumulates it over time, so early downloads may still be warned about.
+1. Buy a code-signing certificate from a CA (DigiCert, Sectigo, SSL.com and others). Since June 2023 every CA delivers the key on a hardware token or in a cloud key store, so there is no `.pfx` file. Its driver shows the certificate in the Windows certificate store. SmartScreen reputation builds up with downloads.
 2. Install the Windows SDK "Signing Tools" component, which provides `signtool.exe`.
-3. Run:
+3. Find the thumbprint and sign the build. `-CertPath` replaces `-Thumbprint` for an older certificate that is a `.pfx` file.
 
    ```powershell
-   .\tools\sign-windows.ps1 -BuildDir "C:\...\VIP-Sim-Windows-Build" -CertPath "C:\certs\vipsim.pfx"
+   Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert
+   .\tools\sign-windows.ps1 -BuildDir "C:\...\VIP-Sim-Windows-Build" -Thumbprint "<thumbprint>"
    ```
+
+4. Sign before `tools/package-release.sh`, so that the zip and the MSI contain signed files. Then sign the MSI itself with `signtool sign /sha1 <thumbprint> /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 VIP-Sim-Windows-x64.msi`, and write `SHA256SUMS.txt` again.
 
 It signs the bundled native plug-ins as well as the executable — a signed `.exe` loading
 unsigned DLLs is blocked by some enterprise policies even though the executable itself
@@ -80,23 +81,16 @@ expires.
 
 ## 4. Before a public release
 
-- **`bundleVersion` is `2.0.0beta`.** Apple expects `CFBundleShortVersionString` to be up
-  to three period-separated integers. Fine for local use; change to `2.0.0` before
-  notarising and carry the pre-release marker elsewhere.
 - **Telemetry ships disabled.** `FirestoreRESTManager.telemetryEnabled` is off by design.
   Turning it on for a study needs a lawful basis, a privacy notice and recorded consent —
   VIP-Sim records captured programs, enabled impairments and free-text feedback, and drives
   a webcam.
-- **Presets are uncalibrated.** `VipSimPresets` severities are starting points, not
-  validated stimuli. Anything published should state the values used and how they were
-  reached.
-- **macOS has been run once**, informally. It has not been run since the per-eye refactor
-  removed a camera.
+- **Severities are uncalibrated.** A publication should state the values it used and how they were chosen.
+- **Start the macOS and Linux players.** The Windows build machine can check that their scripts are bound. It cannot start them. [MACOS_TESTING.md](MACOS_TESTING.md) lists what to check on a Mac.
 
 ## Release asset names must stay stable
 
-Attach the archives as exactly `VIP-Sim-Windows-x64.zip` and
-`VIP-Sim-macOS-universal.zip` -- no version number in the file name.
+`tools/package-release.sh` writes `VIP-Sim-Windows-x64.zip`, `VIP-Sim-Windows-x64.msi`, `VIP-Sim-macOS-universal.zip`, `VIP-Sim-Linux-x64.tar.gz` and `SHA256SUMS.txt`. The names carry no version. The MSI needs `wixl` and `msitools` (`apt install wixl msitools`).
 
 The download buttons on the website use
 `https://github.com/M-Colley/VIP-Sim2/releases/latest/download/<name>`, which GitHub

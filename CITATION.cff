@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use VIP-Sim in academic work, please cite the UIST 2025 paper."
 type: software
 title: "VIP-Sim"
-abstract: "Desktop overlay that simulates 21 vision-impairment symptoms over any application on Windows and macOS."
+abstract: "Desktop overlay that simulates 18 vision-impairment symptoms over any application on Windows and macOS."
 version: "2.2.2"
 date-released: "2026-12-14"
 license: MIT

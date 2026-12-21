@@ -7,7 +7,7 @@
 | Name of product | VIP-Sim |
 | Version | 2.2.2 |
 | Report date | 2026-11-27 |
-| Product description | Desktop overlay for Windows and macOS (Linux experimental) that simulates 21 vision-impairment symptoms over any application. |
+| Product description | Desktop overlay for Windows and macOS (Linux experimental) that simulates 18 vision-impairment symptoms over any application. |
 | Contact | [contact] |
 | Report type | Self-assessment by the project. No third-party audit. |
 | Notes | The unreleased review feature (Review tab, `report.html`, `findings.csv`, `findings.json`) was assessed through code and documentation only. The generated `report.html` is an HTML document that was not evaluated. |

@@ -115,10 +115,6 @@ Every other setting is a position on the effect's own scale, without a physical 
 
 ## A caution on interpretation
 
-Each effect is an approximation of one symptom, not a model of a diagnosis. Real conditions
-combine several, vary enormously between individuals, and change over time. The presets in
-`VipSimPresets` group effects by condition, but their severities are **uncalibrated starting
-points** rather than validated stimuli.
+Each effect approximates one symptom. A real condition combines several symptoms, differs between individuals and changes over time. The severities in condition profiles are uncalibrated starting points, and no study has validated them as stimuli.
 
-Anything published from this should state which effects and values were used, and how they
-were arrived at.
+A publication should state which effects and values it used and how they were chosen.

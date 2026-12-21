@@ -1,6 +1,6 @@
 # VIP-Sim for organisations
 
-VIP-Sim is an MIT-licensed desktop overlay for Windows and macOS. It applies 21 simulated vision-impairment symptoms to any application on the screen. Product teams use it to find visual accessibility problems early and to record them. This document gives a team lead or a procurement reader the facts needed to evaluate, deploy and, if wanted, contract services for it.
+VIP-Sim is an MIT-licensed desktop overlay for Windows, macOS and Linux. It applies 18 simulated vision-impairment symptoms to any application on the screen. Product teams use it to find visual accessibility problems early and to record them. This document gives a team lead or a procurement reader the facts needed to evaluate, deploy and, if wanted, contract services for it.
 
 ## What VIP-Sim does for a team
 
@@ -39,8 +39,8 @@ The table summarises [PRIVACY.md](PRIVACY.md), which is the authoritative text. 
 | Screen and window images | Held in memory and drawn on screen. | No |
 | Webcam images (only if eye tracking is on) | Processed frame by frame by an on-device MediaPipe model. Not recorded. | No |
 | Gaze coordinates | Held in memory. | No |
-| Settings | Windows registry or macOS user defaults. | No |
-| Logs | Application data folder. | No |
+| Settings, with the product and reviewer names last entered | Windows registry, macOS user defaults or a file in the Linux configuration folder. | No |
+| Logs | Application data folder. They name the captured window by number, never by title. | No |
 | Review files | `Pictures/VIP-Sim/Review <date and time>` or the `reportFolder` set by policy. | Only if the team moves them |
 | Update check | HTTP GET to `api.github.com` for the public releases page. It carries no identifier. GitHub sees the IP address and the time. | Yes, unless switched off |
 | Research logging | Disabled unless a study operator enables it in the build. | No by default |
@@ -51,9 +51,9 @@ Eye tracking is off by default and the simulation follows the mouse until it is 
 
 ### Install
 
-VIP-Sim ships as one archive per platform (`VIP-Sim-Windows-x64.zip`, `VIP-Sim-macOS-universal.zip`, `VIP-Sim-Linux-x64.tar.gz`, with `SHA256SUMS.txt`) on the [Releases page](https://github.com/M-Colley/VIP-Sim2/releases). There is no installer yet. Installation is extracting the archive to a folder. [INSTALL.md](INSTALL.md) lists the screen-recording and camera permissions per platform. The builds are currently unsigned (see [RELEASE.md](RELEASE.md)), so SmartScreen on Windows and Gatekeeper on macOS warn on first launch.
+The [Releases page](https://github.com/M-Colley/VIP-Sim2/releases) has an installer for Windows (`VIP-Sim-Windows-x64.msi`, in releases after 2.2.2), one archive per platform (`VIP-Sim-Windows-x64.zip`, `VIP-Sim-macOS-universal.zip`, `VIP-Sim-Linux-x64.tar.gz`) and `SHA256SUMS.txt`. The MSI installs for all users into `C:\Program Files\VIP-Sim`, adds a Start menu entry and replaces an earlier version. `msiexec /i VIP-Sim-Windows-x64.msi /qn` installs it without a dialog. The archives are extracted to a folder. [INSTALL.md](INSTALL.md) lists the screen-recording and camera permissions per platform. The builds are currently unsigned (see [RELEASE.md](RELEASE.md)), so SmartScreen on Windows and Gatekeeper on macOS warn on first launch.
 
-For Microsoft Intune or Jamf, copy the extracted folder to a target path and copy the policy file to its location. In Intune, a Win32 app with a PowerShell script can expand the zip and write `policy.json`. In Jamf, a package can carry the folder and a second payload the policy file. On macOS each user approves Screen Recording once. A device management profile cannot grant that permission on the user's behalf.
+Microsoft Intune takes the MSI as a line-of-business app, and Group Policy and Configuration Manager deploy it as it is. A separate script writes `policy.json`. In Jamf, a package can carry the folder and a second payload the policy file. On macOS each user approves Screen Recording once. A device management profile cannot grant that permission on the user's behalf.
 
 ### Policy file
 
@@ -64,7 +64,7 @@ An optional JSON file sets organisation-wide behaviour. VIP-Sim reads it from th
 | Windows | `%ProgramData%\VIP-Sim\policy.json` |
 | macOS | `/Library/Application Support/VIP-Sim/policy.json` |
 | Linux | `/etc/vip-sim/policy.json` |
-| Any | The path in the command-line argument `--policy <path>` |
+| Any | The path in the command-line argument `--policy <path>`, if the file above does not exist |
 
 All keys are optional.
 
@@ -75,10 +75,10 @@ All keys are optional.
 | `webcamAllowed` | bool | `false` removes webcam eye tracking. Gaze follows the mouse. |
 | `viewingDistanceCm` | number, 20 to 300 | Locks the viewing distance. |
 | `screenWidthCm` | number, 10 to 500 | Locks the screen width. |
-| `reportFolder` | string | Folder where reviews are written. Environment variables such as `%USERPROFILE%` or `$HOME` are expanded. |
+| `reportFolder` | string | Folder where reviews are written. Environment variables such as `%USERPROFILE%` or `$HOME` are expanded. JSON needs each backslash twice. |
 | `profile` | string | Condition profile loaded at start. |
 
-The command-line argument `--profile <path>` loads a profile at start and takes precedence over `profile`. A viewing distance or screen width set by policy appears in a disabled field in F1, Display and text, with a line saying the organisation set it. With `webcamAllowed` false, the toolbar's eye-tracking toggle returns to the mouse and the player log records why. VIP-Sim logs the policy it applied as a `[VipSimPolicy]` line. Invalid values are ignored with a warning in the player log, and the other settings still apply.
+The command-line argument `--profile <path>` loads a profile at start and takes precedence over `profile`. A viewing distance or screen width set by policy appears in a disabled field in F1, Display and text, with a line saying the organisation set it. With `webcamAllowed` false, the toolbar's eye-tracking toggle returns to the mouse and the player log records why. VIP-Sim logs the policy it applied as a `[VipSimPolicy]` line. An invalid number or path is ignored with a warning in the player log, and the other settings still apply. A switch that is neither `true` nor `false` counts as `false`. When the file cannot be read, or is not valid JSON, the update check, the webcam and telemetry are off, and the Help tab says so. [policy.schema.json](policy.schema.json) describes the file for editors and for validation before a rollout.
 
 Example `policy.json`:
 
@@ -122,7 +122,7 @@ Free community support is described in [SUPPORT.md](../SUPPORT.md).
 The repository owners have not yet decided the following.
 
 - Code-signing certificates for Windows and macOS (see [RELEASE.md](RELEASE.md)).
-- An installer for Windows and macOS.
+- An installer package for macOS, which is only useful once it can be signed.
 - Prices for each service.
 - The contact address for service enquiries.
 - The legal entity that contracts for services. [PRIVACY.md](PRIVACY.md) names Zefwih GbR for the product and website, and [LICENSE](../LICENSE) names Mark Colley and Max Rädler as copyright holders.

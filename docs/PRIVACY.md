@@ -5,7 +5,7 @@
 > every claim against the code. Have it reviewed before publishing.
 
 **Applies to:** VIP-Sim 2.2.2 (Windows, macOS, Linux) and the VIP-Sim website
-**Last updated:** 29 November 2026
+**Last updated:** 21 December 2026
 
 ### Who is responsible for what
 
@@ -59,10 +59,10 @@ list. Joining one does not join you to the other, and no address moves between t
 | **Screen / window images** | The window you select is captured so the simulation can be drawn over it. | Held in memory and drawn on screen. Written to disk only when you press the camera button (see review findings). Never transmitted. |
 | **Webcam images** | Only if you enable eye tracking. Used to estimate where you are looking. | Processed locally, frame by frame, by the on-device MediaPipe model. Not recorded, not transmitted. |
 | **Gaze coordinates** | Position the simulated impairment. | Held in memory. |
-| **Settings** (chosen effects, severities, chosen display, viewing distance, screen width, whether the tutorial has run) | Remember your setup between sessions. | Local only — Windows registry / macOS user defaults. |
+| **Settings** (chosen display, viewing distance, screen width, text size, contrast, whether the tutorial has run, the product and reviewer names last entered in the Review tab) | Remember your setup between sessions. | Local only: Windows registry, macOS user defaults, or a file in the Linux configuration folder. Effects and severities are stored only in the profile files you save. |
 | **Review findings** (the captured window with and without the simulation, your notes, impact and requirements, the product and reviewer names you enter, the viewing conditions, the window title only if you switch that on) | Document an accessibility review. | Written to `Pictures/VIP-Sim/Review <date and time>`, or to the folder your organisation's policy sets. Sent to nobody. |
 | **Organisation policy** (`policy.json`) | Apply settings your organisation fixed. | Read from the local file. VIP-Sim never writes or transmits it. |
-| **Logs and error reports** | Diagnose problems. | Written locally to the application data folder. Sent to nobody; you choose whether to attach them to a bug report. |
+| **Logs and error reports** (version, graphics hardware, screen sizes, position and number of the captured window, running effects, file paths, which contain your user name) | Diagnose problems. Window titles are left out. Started with `-vipsim-dev`, VIP-Sim also logs the pointer position and whether the eye tracker sees a face. | Written locally to the application data folder. Sent to nobody; you choose whether to attach them to a bug report. |
 
 Webcam images may constitute biometric data in some jurisdictions. VIP-Sim never stores or
 transmits them, and eye tracking is not enabled by default — the simulation follows the
@@ -94,9 +94,12 @@ automatically — if an update exists, VIP-Sim tells you and links to the releas
 
 ### 2. Research logging — off by default, consent-gated
 
-VIP-Sim contains an optional logging mode for **research studies**, which records which
-programs were captured and which impairments were enabled, and sends that to a Firestore
-database.
+VIP-Sim contains an optional logging mode for **research studies**. It records a random
+identifier that stays the same between sessions, the start and end of the session, the names
+of the captured programs, the impairments switched on with their severities, clicks on the
+eye-tracking, save and load buttons, two ratings and two free-text answers, each with its time.
+The record is written to the application data folder and, if the study operator also enables the
+upload, sent to a Firebase database.
 
 **This is disabled unless a study operator explicitly enables it in the build**, and it
 must not be enabled without the participant's recorded, informed consent. It exists for
