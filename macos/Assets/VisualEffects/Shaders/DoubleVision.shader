@@ -15,6 +15,7 @@ Shader "Hidden/DoubleVision"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "./OVShelperFuncs.cginc"
 
             sampler2D _MainTex;
             float4 _MainTex_ST;
@@ -59,7 +60,7 @@ Shader "Hidden/DoubleVision"
                 // average made a band as wide as the displacement half transparent at both
                 // sides of the simulated window.
                 fixed alpha = tex2D(_MainTex, uv).a;
-                return fixed4(rgb * saturate(alpha), alpha);
+                return fixed4(withinAlpha(rgb, alpha), alpha);
             }
             ENDCG
         }

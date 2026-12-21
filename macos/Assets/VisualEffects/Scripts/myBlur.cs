@@ -190,7 +190,7 @@ namespace VisSim
             RenderTexture rt = RenderTexture.GetTemporary(source.width, source.height, 0, source.format);
             rt.filterMode = FilterMode.Bilinear;
             Graphics.Blit(source, rt, Material, 0);
-            Graphics.Blit(rt, destination, Material, 1);
+            Graphics.Blit(rt, destination, Material, 3);
             RenderTexture.ReleaseTemporary(rt);
         }
 

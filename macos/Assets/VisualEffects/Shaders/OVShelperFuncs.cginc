@@ -1,6 +1,25 @@
 /* Constants */
 #define PI 3.14159265
 
+/* Alpha */
+// The overlay is premultiplied: colour above a pixel's alpha adds light to the desktop. For
+// filters that mix neighbours, whose colours carry their own alpha already. Colour above 1
+// passes on opaque pixels, for HDR targets.
+half3 withinAlpha(half3 rgb, half alpha)
+{
+	return alpha < 1 ? min(rgb, saturate(alpha)) : rgb;
+}
+
+// A filtered image at a pixel of the original. Near the window's edge a coarse filter averages
+// the window with its transparent surroundings. Passed on as it is, the average let the sharp
+// window behind the overlay shine through. So the colour is divided by the coverage that went
+// into it, and the pixel keeps its own alpha. Where the filter met no window, the pixel stays.
+half4 filteredAt(half4 pixel, half4 filtered)
+{
+	return filtered.a < 0.02 ? pixel
+	                         : half4(filtered.rgb / filtered.a * saturate(pixel.a), pixel.a);
+}
+
 /* Maths */
 half luminance(half3 color)
 {

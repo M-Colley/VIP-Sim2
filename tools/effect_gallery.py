@@ -44,7 +44,7 @@ outside[max(0, sy - 6) : sy + sh + 6, max(0, sx - 6) : sx + sw + 6] = False
 
 base = load("00_baseline")
 yy, xx = np.mgrid[0:h, 0:w]
-checker = np.where(((xx // 24 + yy // 24) % 2) == 0, 0.35, 0.63)[..., None].repeat(3, axis=2)
+checker = np.where(((xx // 24 + yy // 24) % 2) == 0, 0.35, 0.63)[..., None].repeat(3, axis=2).astype(np.float32)
 behind = np.where(window[..., None], base[..., :3], checker)
 
 
@@ -78,7 +78,16 @@ with open(out / "metrics.csv", "w", newline="", encoding="utf-8") as f:
     wr = csv.DictWriter(f, fieldnames=list(metrics[0]))
     wr.writeheader()
     for m in metrics:
-        wr.writerow({k: (f"{v:.3f}" if isinstance(v, float) else v) for k, v in m.items()})
+        wr.writerow({k: (f"{v:.3f}" if isinstance(v, (float, np.floating)) else v) for k, v in m.items()})
+
+# The overlay has to cover its window and leave the desktop beside it alone. Effects that move
+# the whole picture (eye tremor, vertical double vision) cannot do so at the window's edges.
+for m in metrics:
+    if m["see_through_in"] > 0.01 or m["shown_diff_out"] > 0.5:
+        print(
+            f"LEAK {m['image']}: {100 * m['see_through_in']:.0f}% of the window see-through, "
+            f"desktop changed by {m['shown_diff_out']:.1f} of 255"
+        )
 
 font = ImageFont.load_default(size=15)
 th = round(thumb_w * h / w)
@@ -92,11 +101,7 @@ def pick_prefix(prefix):
 
 
 prefixes = sorted(
-    {
-        m["image"].split("_", 1)[0]
-        for m in metrics
-        if m["image"] != "00_baseline" and not m["image"].endswith("__off")
-    }
+    {m["image"].split("_", 1)[0] for m in metrics if m["image"] != "00_baseline" and not m["image"].endswith("__off")}
 )
 passes = {p: pick_prefix(p) for p in prefixes}
 passes["off"] = lambda n: n.endswith("__off")
@@ -111,9 +116,7 @@ for key, pick in passes.items():
         shown = (composite(load(name))[::-1] * 255).astype(np.uint8)
         sheet.paste(Image.fromarray(shown).resize((thumb_w, th), Image.LANCZOS), (x, y + lab))
         bad = m["errors"] or m["see_through_in"] > 0.01 or (key == "off" and m["shown_diff_in"] > 0.5)
-        d.text(
-            (x + 4, y + 2), name.split("_", 1)[-1] if name != "00_baseline" else name, fill="black", font=font
-        )
+        d.text((x + 4, y + 2), name.split("_", 1)[-1] if name != "00_baseline" else name, fill="black", font=font)
         d.text(
             (x + 4, y + 19),
             f"diff {m['shown_diff_in']:.1f}  see-through {100 * m['see_through_in']:.0f}%  out {m['shown_diff_out']:.1f}"

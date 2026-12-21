@@ -11,6 +11,7 @@ Shader "Hidden/VisSim/cfxFrost"
 
     CGINCLUDE
         #include "UnityCG.cginc"
+        #include "./OVShelperFuncs.cginc"
 
         sampler2D _MainTex;
         sampler2D _NoiseTex;
@@ -29,7 +30,7 @@ Shader "Hidden/VisSim/cfxFrost"
             float dy = -0.005 + (n - 0.01 * floor(n / 0.01));
 
             half4 frosted = tex2D(_MainTex, uv + float2(dx, dy) * _Scale);
-            return frosted;
+            return filteredAt(color, frosted);
         }
 
         half4 frag_vignette(v2f_img i) : SV_Target
@@ -48,7 +49,7 @@ Shader "Hidden/VisSim/cfxFrost"
             half d = distance(i.uv, half2(0.5, 0.5));
             vignette.rgb *= smoothstep(0.8, _Sharpness * 0.799, d * (_Darkness + _Sharpness));
 
-            return lerp(frosted, color, vignette);
+            return filteredAt(color, lerp(frosted, color, vignette));
         }
 
     ENDCG

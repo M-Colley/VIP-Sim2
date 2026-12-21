@@ -15,6 +15,7 @@ Shader "Hidden/PixelationEffect"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "./OVShelperFuncs.cginc"
 
             sampler2D _MainTex;
             float _PixelSize;
@@ -71,7 +72,7 @@ Shader "Hidden/PixelationEffect"
                 half4 col1 = lerp(col01, col11, fraction.x);
                 half4 color = lerp(col0, col1, fraction.y);
 
-                return color;
+                return filteredAt(tex2D(_MainTex, i.uv), color);
             }
 
             ENDCG

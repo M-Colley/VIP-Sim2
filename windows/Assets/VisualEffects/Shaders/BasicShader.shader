@@ -38,6 +38,7 @@ Shader "Hidden/VisSim/BasicShader"
                 #pragma fragment frag
                 #pragma fragmentoption ARB_precision_hint_fastest
                 #include "UnityCG.cginc"
+                #include "./OVShelperFuncs.cginc"
 
                 sampler2D _MainTex;
                 float4 _Displace;
@@ -56,9 +57,9 @@ Shader "Hidden/VisSim/BasicShader"
                     // Alpha from the undisplaced sample: the ghost is a copy of the same
                     // content, so letting it widen the alpha would grow the overlay past
                     // the region it is supposed to cover.
-                    // Colour is weighted by it too, or the ghost would still add its light
-                    // to the desktop beside the window.
-                    return half4(rgb * saturate(base.a), base.a);
+                    // Colour stays within it, or the ghost would still add its light to the
+                    // desktop beside the window.
+                    return half4(withinAlpha(rgb, base.a), base.a);
                 }
 
             ENDCG

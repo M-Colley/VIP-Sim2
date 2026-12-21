@@ -24,6 +24,7 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 		CGINCLUDE
 
 		#include "UnityCG.cginc"
+		#include "./OVShelperFuncs.cginc"
 
 		sampler2D _MainTex;
 		half4 _MainTex_ST;
@@ -92,6 +93,14 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			return color;
 		}
 
+		// The last pass at full size. The blurred window reaches past its own edge, where the
+		// overlay is transparent and the light would land on the desktop.
+		half4 fragBlurLast(v2f_withBlurCoords i) : SV_Target
+		{
+			half4 color = fragBlur(i);
+			return half4(withinAlpha(color.rgb, color.a), color.a);
+		}
+
 		sampler2D _Sharp;
 		float4 _Sharp_TexelSize;
 
@@ -102,7 +111,8 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			#if UNITY_UV_STARTS_AT_TOP
 			if (_Sharp_TexelSize.y < 0) uv.y = 1 - uv.y;
 			#endif
-			return half4(tex2D(_MainTex, i.uv).rgb, tex2D(_Sharp, uv).a);
+			half a = tex2D(_Sharp, uv).a;
+			return half4(withinAlpha(tex2D(_MainTex, i.uv).rgb, a), a);
 		}
 	ENDCG
 
@@ -139,6 +149,16 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			CGPROGRAM
 			#pragma vertex vert_img
 			#pragma fragment fragEnlarge
+			ENDCG
+		}
+
+		// Pass 3: Pass 1 as the last one
+		Pass{
+			ZTest Always
+			Cull Off
+			CGPROGRAM
+			#pragma vertex vertBlurHorizontal
+			#pragma fragment fragBlurLast
 			ENDCG
 		}
 
