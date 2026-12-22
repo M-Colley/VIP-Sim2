@@ -10,8 +10,6 @@ Report vulnerabilities privately through GitHub's private vulnerability reportin
 
 Include the VIP-Sim version, the platform, the steps to reproduce and the impact you observed.
 
-Expected time to first response: [owner to set].
-
 ## Scope
 
 The following are in scope:

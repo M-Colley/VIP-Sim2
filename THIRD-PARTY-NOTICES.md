@@ -103,8 +103,6 @@ the copyright line given here.
 | [mcDesktopCapture](https://github.com/fuziki/mcDesktopCapture) | `macos/Assets/Plugins/mcDesktopCapture` | Copyright (c) 2021 fuziki | macOS |
 | [OneEuroFilterUnity](https://github.com/DarioMazzanti/OneEuroFilterUnity) | `packages/uniteye/Scripts/Runtime/Smoothing/OneEuroFilter.cs` | Copyright (c) 2017 DarioMazzanti | all |
 | [Math.NET Numerics](https://github.com/mathnet/mathnet-numerics) | `packages/uniteye/Plugins/MathNet.Numerics.dll` | Copyright (c) 2002-2022 Math.NET | all |
-| [ConvexHull](https://github.com/masphei/ConvexHull) | `Assets/VisualEffects/ConvexHull` in both projects | Copyright (c) 2013 masphei | all |
-| [FastNoise](https://github.com/Auburn/FastNoiseLite) | `Assets/VisualEffects/FastNoise` in both projects | Copyright (c) 2017 Jordan Peck | all |
 | [Json.NET](https://github.com/JamesNK/Newtonsoft.Json) | Unity package `com.unity.nuget.newtonsoft-json` | Copyright (c) 2007 James Newton-King; see `licenses/Newtonsoft.Json-third-party.md` | all |
 
 ## Components of Unity packages
