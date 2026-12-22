@@ -114,16 +114,11 @@ jobs:
         #
         # This is a cheap proxy for "did an edit truncate a file", not a parser: it
         # counts braces without understanding string literals or comments, so it is
-        # deliberately restricted to VIP-Sim's own code. Vendored alglib trips it
-        # legitimately (optimization.cs has braces inside strings), which is why
-        # that subtree is excluded rather than the check being weakened.
+        # deliberately restricted to VIP-Sim's own code.
         # The real correctness gate is the Unity compile in the next job.
         run: |
           status=0
           while IFS= read -r f; do
-            case "$f" in
-              */VisualEffects/Scripts/alglib*/*) continue ;;
-            esac
             awk -v F="$f" '
               {o+=gsub(/{/,"{"); c+=gsub(/}/,"}")}
               END{ if (o!=c) { printf "::error file=%s::unbalanced braces (%d open, %d close)\n", F, o, c; exit 1 } }

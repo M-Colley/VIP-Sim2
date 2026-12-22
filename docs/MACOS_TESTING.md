@@ -214,9 +214,8 @@ and `Ctrl+Alt+Q` always quits regardless.
 This is the one place where the two platforms genuinely diverge *by design*, and
 the divergence is invisible until you look at it on a Mac.
 
-Nine shaders — `myFieldLoss`, `myFieldLossInverted`, `myBloom`,
-`myDistortionMap`, `myFloaters`, `myInpainter`, `myInpainter2`, `myNoise`,
-`myScintillate` — contain:
+Eight shaders (`myFieldLoss`, `myFieldLossInverted`, `myBloom`, `myBlur`,
+`myDistortionMap`, `myFloaters`, `myInpainter2`, `myScintillate`) contain:
 
 ```hlsl
 #if UNITY_UV_STARTS_AT_TOP

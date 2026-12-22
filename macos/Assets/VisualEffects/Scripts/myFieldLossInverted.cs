@@ -13,7 +13,6 @@ namespace VisSim
         private string dummy = "";
 
         // overlay texture
-        private double[,] overlayRawGrid_xy;
         [LinkableAttribute]
         public Texture2D overlayTexture = null; // for display purposes only (NB: should ideally be readonly)
         private Texture2D _oldOverlayTexture = null; // for checking for updates
@@ -28,7 +27,7 @@ namespace VisSim
         private float numLevelsOfBlur;
         private RenderTexture rt; // temporary render texture for generating mipmaps
 
-        protected void Awake() // (NB: not Start, as Grid needs to be set even if not enabled)
+        protected void Awake()
         {
             base.Start();
 
@@ -133,24 +132,6 @@ namespace VisSim
             Material.SetFloat("_MouseX", 1 - xy_norm.x); 
             Material.SetFloat("_MouseY", xy_norm.y);
 
-        }
-
-        public void setGrid(double[,] grid_xy)
-        {
-            this.setGrid(grid_xy, false);
-        }
-
-        public void setGrid(double[,] grid_xy, bool extrapolateEdges)
-        {
-            overlayRawGrid_xy = grid_xy;
-            overlayTexture = GridInterpolator.Instance.interpolateGridAndMakeTexture(grid_xy, extrapolateEdges);
-            Material.SetTexture("_Overlay", overlayTexture);
-        }
-
-        public double[,] getGrid()
-        {
-            Debug.Log(">>> " + this.overlayRawGrid_xy.Length + ": " + this.overlayRawGrid_xy[0, 0]);
-            return this.overlayRawGrid_xy;
         }
 
         protected void OnDestroy()

@@ -33,7 +33,7 @@ public static class GazeModelInspector
     static void InspectOne(string name)
     {
         var asset = Resources.Load<ModelAsset>(name);
-        if (asset == null) { Debug.LogError($"GAZE_MODEL_MISSING {name}"); return; }
+        if (asset == null) { Debug.LogWarning($"GAZE_MODEL_MISSING {name}"); return; }
 
         var model = ModelLoader.Load(asset);
         var sb = new StringBuilder();

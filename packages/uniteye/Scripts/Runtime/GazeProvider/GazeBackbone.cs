@@ -1,7 +1,9 @@
 namespace UnitEye
 {
     /// <summary>
-    /// Which gaze-estimation model the native provider runs. See docs/GAZE-BACKBONES.md.
+    /// Which gaze-estimation model the native provider runs. This copy of the package ships EyeMU
+    /// only. The other entries keep their numbers for saved calibration profiles. They need their
+    /// .onnx file under Resources/ONNX/GazeEstimation, which commit 9bb1afd was the last to contain.
     /// </summary>
     public enum GazeBackbone
     {

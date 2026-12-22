@@ -89,7 +89,7 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   for `radius_deg 2`. Small values keep five decimal places. An empty product or reviewer is
   left out of the ticket text.
 - **One source for both projects.** Twelve scripts had drifted apart between `windows/` and
-  `macos/`. `tools/sync-shared.py` copies shared files and CI compares all 137 of them.
+  `macos/`. `tools/sync-shared.py` copies shared files and CI compares them.
 - **CI compiles the Linux presenter** and tests its nested compositor.
 - **macOS 12.3** is the minimum in the application's own metadata. The capture library needs it.
 
@@ -99,6 +99,13 @@ All notable changes to VIP-Sim are recorded here. Versions follow
   assembly definition referenced them, yet every player shipped them, without the licence
   notices ZXing (Apache-2.0) and Exocortex.DSP require. Unity 6.7 also warned that their
   `.meta` files used a PluginImporter version below its minimum.
+- **Three eye-tracking models** (MobileOne, MobileNetV2 and ResNet-34, 100 MB) that no control in
+  VIP-Sim could select. Webcam eye tracking uses the EyeMU model, as before.
+- **Code without a user**: the glitch, LED and noise effects, an earlier in-filling shader, the
+  import of perimetry grids into the field-loss effects with its interpolation code, the
+  unconnected `VipSimPresets`, and the Linux scripts in `macos/`.
+- **`accessmenttool/`**, a separate Unity project with an Amsler grid test. The last commit that
+  contains it is `9bb1afd`.
 
 ---
 

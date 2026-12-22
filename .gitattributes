@@ -66,9 +66,8 @@
 
 # --- Git LFS ----------------------------------------------------------------
 # Large binaries that git cannot delta-compress. Without this the repository
-# grows by the full size of every revision: the gaze models alone are ~180MB,
-# and resnet34_gaze.onnx is 81.5MB on its own, past GitHub's 50MB warning
-# threshold and not far off its 100MB hard limit.
+# grows by the full size of every revision. GitHub warns from 50MB per file and
+# rejects files above 100MB.
 *.aar       filter=lfs diff=lfs merge=lfs -text
 *.onnx      filter=lfs diff=lfs merge=lfs -text
 *.dylib     filter=lfs diff=lfs merge=lfs -text
@@ -83,4 +82,3 @@ macos/Assets/Plugins/**         linguist-vendored
 windows/Assets/TextMesh?Pro/**  linguist-vendored
 macos/Assets/TextMesh?Pro/**    linguist-vendored
 macos/Assets/Kirurobo/**        linguist-vendored
-*/Assets/VisualEffects/Scripts/alglib*/** linguist-vendored

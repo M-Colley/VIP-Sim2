@@ -16,7 +16,7 @@ namespace VipSim.EditorTools
     ///
     /// The probe feeds CONSTANT alpha with varying RGB. That is the important detail: an
     /// earlier version used an alpha ramp, which conflated two very different things.
-    /// Effects that deliberately displace pixels (myNystagmus, myGlitch, myInpainter) move
+    /// Effects that deliberately displace pixels (such as myNystagmus) move
     /// alpha along with everything else, so against a ramp they read as corrupting alpha
     /// when they are only relocating it, and the report was full of false accusations.
     /// With alpha constant across the whole source, every sample location holds the same

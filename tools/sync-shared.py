@@ -29,10 +29,11 @@ MOVED = {"VisualEffects/Profiles/SettingsManager.cs": "Scripts/SettingsManager.c
 # Window capture, the Linux port and its build check have no counterpart on macOS.
 WINDOWS_ONLY = {
     "Editor/VipSimEffectGallery.cs",
-    "Scripts/Capture/ICaptureSource.cs",
     "Scripts/CaptureNotice.cs",
     "Scripts/HideMenu.cs",
+    "Scripts/LinuxCapture.cs",
     "Scripts/LinuxCaptureSurface.cs",
+    "Scripts/LinuxPresenter.cs",
     "Scripts/OverlayScreen.cs",
     "Scripts/WindowCaptureMode.cs",
     "Scripts/WindowIconLoader.cs",
