@@ -7,7 +7,7 @@ All downloads are on the [Releases page](https://github.com/M-Colley/VIP-Sim2/re
 | File | Platform |
 |---|---|
 | `VIP-Sim-Windows-x64.zip` | Windows 10 (version 2004 or later) and Windows 11, 64-bit |
-| `VIP-Sim-Windows-x64.msi` | The same application as an installer for managed deployment |
+| `VIP-Sim-Windows-x64.msi` | The same application as an installer for managed deployment, in releases after 2.2.2 |
 | `VIP-Sim-macOS-universal.zip` | macOS 12.3 or later, Apple silicon and Intel |
 | `VIP-Sim-Linux-x64.tar.gz` | Linux with a Wayland compositor that supports layer-shell (not GNOME) |
 
@@ -23,7 +23,7 @@ The camera permission is under Settings, Privacy & security, Camera, "Let deskto
 
 ### Installer
 
-`VIP-Sim-Windows-x64.msi` installs VIP-Sim for all users in `C:\Program Files\VIP-Sim` and adds a Start menu entry. It replaces an earlier version that was installed the same way. It needs administrator rights.
+Releases after 2.2.2 contain `VIP-Sim-Windows-x64.msi`. It installs VIP-Sim for all users in `C:\Program Files\VIP-Sim` and adds a Start menu entry. It replaces an earlier version that was installed the same way. It needs administrator rights.
 
 ```powershell
 msiexec /i VIP-Sim-Windows-x64.msi /qn
