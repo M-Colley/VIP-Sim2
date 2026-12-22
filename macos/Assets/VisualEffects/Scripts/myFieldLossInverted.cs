@@ -55,7 +55,10 @@ namespace VisSim
 
         private static float LevelsOfBlur(int w, int h)
         {
-            return 1 + 1 + Mathf.Floor(Mathf.Log(Mathf.Max(w, h)));
+            // The deepest mip averages the same share of the frame at every resolution: level 9
+            // at 1920 pixels, 10 at 3840. This was a floored natural logarithm, so 2560 and
+            // 3440 pixel screens differed by a factor of two in blur.
+            return Mathf.Max(1f, Mathf.Log(Mathf.Max(w, h, 1), 2f) - 1.9f);
         }
 
         /// <summary>
@@ -79,11 +82,21 @@ namespace VisSim
             desc.msaaSamples = 1;
             desc.useMipMap = true;
             desc.autoGenerateMips = true;
-            rt = new RenderTexture(desc);
+            // Trilinear: the shader asks for levels between two mips, and without it the soft
+            // edge steps from one to the next.
+            rt = new RenderTexture(desc) { filterMode = FilterMode.Trilinear };
             rt.Create();
 
             numLevelsOfBlur = LevelsOfBlur(source.width, source.height);
             if (Material != null) Material.SetFloat("_MaxLODlevel", numLevelsOfBlur);
+        }
+
+        private void SetOverlay()
+        {
+            if (_oldOverlayTexture == overlayTexture) return;
+            Material.SetFloat("_MaxLODlevel", numLevelsOfBlur);
+            Material.SetTexture("_Overlay", overlayTexture);
+            _oldOverlayTexture = overlayTexture;
         }
 
         private void ReleaseTarget()
@@ -97,6 +110,7 @@ namespace VisSim
         protected override void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
             EnsureTarget(source);
+            SetOverlay(); // enabled after this frame's Update, the mask would still be the default white
 
             // blit whole camera image into an intermediate rendertexture (rt), at which point mipmaps will be generated
             Graphics.Blit(source, rt);
@@ -112,12 +126,7 @@ namespace VisSim
         // Update is called once per frame
         protected override void OnUpdate()
         {
-            if (_oldOverlayTexture != overlayTexture)
-            {
-                Material.SetFloat("_MaxLODlevel", numLevelsOfBlur);
-                Material.SetTexture("_Overlay", overlayTexture);
-                _oldOverlayTexture = overlayTexture;
-            }
+            SetOverlay();
 
             // Gaze-contingent
             Vector2 xy_norm = GazeTracker.GetInstance.xy_norm;

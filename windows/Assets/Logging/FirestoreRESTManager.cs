@@ -106,7 +106,7 @@ public class FirestoreRESTManager : MonoBehaviour
         if (!enableSessionQuestionnaire) return;
 
         sessionData.ActivePrograms.Add(new ProgramActivity(programName, DateTime.UtcNow.ToString("o")));
-        Debug.Log($"Program {programName} clicked at {DateTime.UtcNow}");
+        Debug.Log($"Program clicked at {DateTime.UtcNow}");   // no title: users send this log in
     }
 
     public void OnButtonClick(string buttonType)
@@ -223,6 +223,10 @@ public class FirestoreRESTManager : MonoBehaviour
         {
             Debug.Log("[Telemetry] Session upload skipped: telemetry is disabled. " +
                       "Enable it on FirestoreRESTManager only once participants have consented.");
+            // The record stays on this machine and the button still ends the session. Both were
+            // skipped, so a study without upload lost its answers.
+            SaveLogLocally(jsonData);
+            Application.Quit();
             yield break;
         }
 

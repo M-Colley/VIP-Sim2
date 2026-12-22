@@ -128,8 +128,9 @@ namespace uWindowCapture
             if (IsOwnWindow(window)) return;
 
             // One line per window, so a list that shows something it should not can be
-            // diagnosed from a user's log instead of a screenshot.
-            Debug.Log($"[WindowList] '{window.title}' pid={window.processId} ours={ownProcessId_}");
+            // diagnosed from a user's log instead of a screenshot. Without the title, which
+            // can name a customer or a document: users send this log in.
+            Debug.Log($"[WindowList] window {window.id} pid={window.processId} ours={ownProcessId_}");
 
 
             var gameObject = Instantiate(windowListItem, listRoot, false);
@@ -139,8 +140,8 @@ namespace uWindowCapture
             listItem.list = this;
             items_.Add(window.id, listItem);
 
+            // The icon only. The contents of a window are captured once it is selected.
             window.RequestCaptureIcon();
-            window.RequestCapture(CapturePriority.Low);
         }
 
         void OnWindowRemoved(UwcWindow window)

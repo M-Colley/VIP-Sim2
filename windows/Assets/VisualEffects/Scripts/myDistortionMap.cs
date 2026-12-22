@@ -131,6 +131,16 @@ namespace VisSim
                 height_px = Mathf.ClosestPowerOfTwo(height_px);
             }
 
+            // The same parameters give the same map, and computing it takes long enough to stall
+            // the interface each time the effect is switched on.
+            int key = MapKey();
+            if (_mapReady && key == _mapKey && warpTextureX != null && warpTextureY != null)
+            {
+                Material.SetTexture("_WarpTextureX", warpTextureX);
+                Material.SetTexture("_WarpTextureY", warpTextureY);
+                return;
+            }
+
             // compute
             float[,] vx = new float[width_px, height_px];
             float[,] vy = new float[width_px, height_px];
@@ -194,14 +204,14 @@ namespace VisSim
             if (warpTextureX == null || warpTextureX.width != width_px || warpTextureX.height != height_px)
             {
                 DestroyTexture(warpTextureX);
-                warpTextureX = new Texture2D(width_px, height_px, TextureFormat.RGB24, false, true);
+                warpTextureX = new Texture2D(width_px, height_px, TextureFormat.RGB24, false, true) { wrapMode = TextureWrapMode.Clamp };
             }
             warpTextureX.SetPixels(imgMatrix_x);
             warpTextureX.Apply(false); // actually apply all SetPixels, don't recalculate mip levels
             if (warpTextureY == null || warpTextureY.width != width_px || warpTextureY.height != height_px)
             {
                 DestroyTexture(warpTextureY);
-                warpTextureY = new Texture2D(width_px, height_px, TextureFormat.RGB24, false, true);
+                warpTextureY = new Texture2D(width_px, height_px, TextureFormat.RGB24, false, true) { wrapMode = TextureWrapMode.Clamp };
             }
             warpTextureY.SetPixels(imgMatrix_y);
             warpTextureY.Apply(false); // actually apply all SetPixels, don't recalculate mip levels
@@ -213,8 +223,22 @@ namespace VisSim
             // set texture as overlays in shader
             Material.SetTexture("_WarpTextureX", warpTextureX);
             Material.SetTexture("_WarpTextureY", warpTextureY);
+            _mapKey = key;
+            _mapReady = true;
+        }
 
+        private int _mapKey;
+        private bool _mapReady;
 
+        private int MapKey()
+        {
+            var h = new System.HashCode();
+            foreach (var values in new[] { warp_x, warp_y, warp_radius, warp_magn })
+            {
+                h.Add(values.Length);
+                foreach (float v in values) h.Add(v);
+            }
+            return h.ToHashCode();
         }
 
         private static void DestroyTexture(Texture2D t)
@@ -233,6 +257,7 @@ namespace VisSim
         // Called by camera to apply image effect
         protected override void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
+            Material.SetFloat("_Aspect", source.height > 0 ? (float)source.width / source.height : 1f);
             Graphics.Blit(source, destination, Material);
         }
 

@@ -45,9 +45,6 @@ public class VipSimAccessibility : MonoBehaviour
     /// <summary>True once the user has begun navigating by keyboard.</summary>
     public static bool KeyboardMode { get; private set; }
 
-    /// <summary>Whether the accessibility section of the F1 panel is expanded.</summary>
-    public static bool SettingsOpen { get; set; }
-
     public static void Install(GameObject host)
     {
         if (host.GetComponent<VipSimAccessibility>() == null)
@@ -66,9 +63,11 @@ public class VipSimAccessibility : MonoBehaviour
 
         if (Input.GetKeyDown(settingsKey))
         {
-            SettingsOpen = !SettingsOpen;
-            Debug.Log($"[Accessibility] settings panel {(SettingsOpen ? "opened" : "closed")}");
+            SymptomInfo.ToggleDisplaySettings();
         }
+
+        // A dialog is in front; the controls behind it are out of reach until it closes.
+        if (InterfaceBlocker.Active) return;
 
         // Tab moves through the interface in reading order. Unity's navigation handles the
         // arrow keys but not Tab, which is the key most people reach for first -- and it is
@@ -121,7 +120,7 @@ public class VipSimAccessibility : MonoBehaviour
         _appliedScale = scale;
 
         int touched = 0;
-        foreach (var cs in FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var cs in FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include))
         {
             if (cs == null) continue;
 
@@ -204,7 +203,7 @@ public class VipSimAccessibility : MonoBehaviour
         _nextRebuild = Time.unscaledTime + 0.5f;
 
         _order.Clear();
-        foreach (var s in FindObjectsByType<Selectable>(FindObjectsSortMode.None))
+        foreach (var s in FindObjectsByType<Selectable>())
         {
             if (s == null || !s.gameObject.activeInHierarchy || !s.IsInteractable()) continue;
             if (s.navigation.mode == Navigation.Mode.None) continue;

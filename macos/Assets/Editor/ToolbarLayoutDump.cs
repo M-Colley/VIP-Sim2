@@ -31,7 +31,7 @@ namespace VipSim.EditorTools
             sb.AppendLine("TOOLBAR_DUMP_BEGIN");
 
             foreach (var tw in Object.FindObjectsByType<TransparentWindow>(
-                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+                         FindObjectsInactive.Include))
             {
                 var so = new SerializedObject(tw);
                 sb.AppendLine($"TransparentWindow on '{Path(tw.transform)}'");
@@ -52,7 +52,7 @@ namespace VipSim.EditorTools
             foreach (var name in new[] { "TitleBar", "TitleBarA", "TitleBarB", "Panel", "Menu" })
             {
                 foreach (var t in Object.FindObjectsByType<RectTransform>(
-                             FindObjectsInactive.Include, FindObjectsSortMode.None)
+                             FindObjectsInactive.Include)
                          .Where(t => t.name == name))
                 {
                     LayoutRebuilder.ForceRebuildLayoutImmediate(t);

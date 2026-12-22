@@ -152,6 +152,9 @@ answered. That last behaviour is the one a user with an unusual setup actually m
                  provided by any .service files). Screen capture needs one.
 ```
 
+`build/testhost` checks the nested compositor with a real client: globals, window size, premultiplied
+alpha, frame callbacks and a change of the display size. It needs no display server, and CI runs it.
+
 The streaming path is verified too, by `./run-capture-test.sh`. It stands up the whole
 stack — session bus, PipeWire, WirePlumber, `xdg-desktop-portal` and its wlroots backend
 — inside a nested Sway session, with `chooser_type=none` so the picker resolves to the

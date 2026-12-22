@@ -1,12 +1,12 @@
 # VIP-Sim regression checklist
 
-Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 72 of them.
+Every test below is a fault that has actually happened at least once, in this project, on a real machine. None of them is hypothetical, and every one of them shipped or nearly shipped. There are 75 of them.
 
 Work through them on the packaged download rather than on a build made locally: two of the faults here only existed in the archive.
 
 ## Before you start
 
-**The log is the instrument.** Every five seconds VIP-Sim writes a report to its player log, in every build — you do not need developer mode for it.
+**The log is the instrument.** VIP-Sim writes what it captures and which effects run to its player log, in every build — you do not need developer mode for it.
 
 - Windows: `%USERPROFILE%\AppData\LocalLow\Zefwih\VIP-Sim\Player.log`
 - macOS: `~/Library/Logs/Zefwih/VIP-Sim/Player.log`
@@ -14,11 +14,11 @@ Work through them on the packaged download rather than on a build made locally: 
 
 The F1 panel has **Copy diagnostics path**, which puts the folder on the clipboard.
 
-Three lines matter:
+Three lines matter. A release build logs the first two when they change. With `-vipsim-dev` they repeat every five seconds, and an `ALPHA` line reports how much of the overlay is transparent.
 
 ```
-[VipSimDiagnostics] CAPTURE 'Title' rect=(x,y,WxH) ... mode=WindowsGraphicsCapture
-[VipSimDiagnostics] ALPHA 1920x1080 mean=... transparent=76.7% ... | enabled(2): myDistortionMap(L),myFieldLoss(L)
+[VipSimDiagnostics] CAPTURE window 12 rect=(x,y,WxH) ... mode=WindowsGraphicsCapture
+[VipSimDiagnostics] ROWS list=shown paramsPanel=closed 18 listed, 2 shown on: ... | enabled(2): myDistortionMap(L),myFieldLoss(L)
 [ConditionProfile] p1: applied 26 of 51 parameters
 ```
 
@@ -29,8 +29,8 @@ Three lines matter:
 Four different faults produce the same sentence — *the effects do not work*. This is how to separate them before writing the report:
 
 1. **No `CAPTURE` line in the log.** No window has been selected. Nothing is wrong.
-2. **`enabled(0)` in the `ALPHA` line.** No effect is switched on — the fault is in the interface, not the simulation. Compare it with the `ROWS` line: if the list says a symptom is on and `enabled` does not name it, the interface and the simulation disagree, and that disagreement is itself the bug.
-3. **Effects enabled, and `opaque` around 20–25%.** The overlay is drawing only its own panel: the captured image is empty. This is a capture fault — read `mode=` on the `CAPTURE` line and see C1.
+2. **`enabled(0)` in the `ROWS` line.** No effect is switched on — the fault is in the interface, not the simulation. If the first half of the line says a symptom is on and `enabled` does not name it, the interface and the simulation disagree, and that disagreement is itself the bug.
+3. **Effects enabled, and `opaque` around 20–25% in the `ALPHA` line (`-vipsim-dev`).** The overlay is drawing only its own panel: the captured image is empty. This is a capture fault — read `mode=` on the `CAPTURE` line and see C1.
 4. **The whole screen washed grey or black.** An alpha fault in an effect shader; see D3.
 
 ## How to report a failure
@@ -211,7 +211,7 @@ This is where the most expensive fault in the project lives, and it depends enti
 
 ## D — The effects themselves
 
-Read the ALPHA line in the log alongside these — it names every effect that is actually enabled, which settles most arguments about whether an effect ran.
+Read the ROWS line in the log alongside these — it names every effect that is actually enabled, which settles most arguments about whether an effect ran.
 
 ### D1. Every effect visibly does something
 
@@ -235,7 +235,7 @@ Read the ALPHA line in the log alongside these — it names every effect that is
 
 - **Do:** Switch on several effects at once, especially the vision-loss ones.
 - **Expect:** The simulation is drawn over the desktop, not instead of it.
-- **Has failed as:** Four separate shaders mangled the framebuffer alpha, each producing a different flavour of the same fault: a dimming sweep, a grey wash, and a black screen. Measure rather than eyeball — the ALPHA line in the log gives the numbers.
+- **Has failed as:** Four separate shaders mangled the framebuffer alpha, each producing a different flavour of the same fault: a dimming sweep, a grey wash, and a black screen. Measure rather than eyeball — with `-vipsim-dev` the ALPHA line in the log gives the numbers.
 
 ### D4. The effect list appears once a window is selected
 
@@ -309,6 +309,14 @@ Read the ALPHA line in the log alongside these — it names every effect that is
 - **Expect:** Both patches are round on a wide screen. Doubling the distance doubles the patch's size on screen, since one degree then covers twice as many pixels. Raising a profile's peripheral severity shrinks the clear area.
 - **Has failed as:** The overlay was stretched to the screen, so the patch was 1.8 times wider than tall on a 16:9 screen, and its size was a fraction of the screen whatever the distance. Peripheral severity ran backwards: severity 1 drew the mildest loss.
 
+### D13. The sharp window never shows through
+
+*All platforms*
+
+- **Do:** Pick a window with text. Set Vision Loss, Peripheral to its strongest, then Detail Loss, then Cataract. Look at the edges of the window each time.
+- **Expect:** No readable text outside the centre, up to the last pixel of the window. The desktop beside the window looks as it did before.
+- **Has failed as:** The filters averaged the window with its transparent surroundings and passed the average on as alpha, so the overlay was partly transparent over most of the window and the text behind it stayed readable.
+
 ## E — Toolbar, panels and accessibility
 
 The toolbar is six unlabelled glyphs. Everything that explains it has broken at some point.
@@ -376,6 +384,22 @@ The toolbar is six unlabelled glyphs. Everything that explains it has broken at 
 - **Do:** Select a window and look at the toolbar.
 - **Expect:** Load, Save, gaze source, symptoms, calibrate, minimise, exit. No gear.
 - **Has failed as:** A Settings dialog offered X-Offset, Y-Offset and Zoom, for when the automatic detection of the window size was unsuccessful. It outlived the problem, and did damage while it did: settingsOpen was set when the dialog opened and cleared only by Abort, so after one Apply it rewrote the capture plane's position and size ten times a second for the rest of the session, from fields nobody could see. One user log showed a stale -1.28 world-unit offset -- 1280 pixels -- still being applied. Removing the dialog and its toolbar button had to be a single act: the button suppressed click-through and only the dialog restored it, so removing either alone locks the desktop.
+
+### E9. A click in a dialog stays in the dialog
+
+*All platforms*
+
+- **Do:** Select no window. Press F1 and click each of the four tabs, then Help & updates → Show the tutorial, and click Next.
+- **Expect:** The window list behind the dialog does not change and no capture starts.
+- **Has failed as:** The right-hand tab lies over the window list. The click also chose the window listed there, and VIP-Sim began to capture it.
+
+### E10. Sliders show their value
+
+*All platforms*
+
+- **Do:** Open the settings of Vision Loss, Peripheral, set the radius to 10.0, press the camera button and open the report.
+- **Expect:** The label reads “Radius: 10.0°” and the report says 10 degrees of visual angle.
+- **Has failed as:** The sliders had no numbers, so a field of ten degrees could not be set.
 
 ## F — Profiles
 

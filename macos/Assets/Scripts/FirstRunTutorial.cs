@@ -60,10 +60,22 @@ public class FirstRunTutorial : MonoBehaviour
         if (_open && Input.GetKeyDown(KeyCode.Escape)) Finish();
     }
 
+    /// <summary>
+    /// True while the walkthrough is up. Linux reads this: the portal's source picker has
+    /// to be raised by something the user did, and dismissing the tutorial is that moment.
+    /// </summary>
+    public static bool IsOpen { get; private set; }
+
+    /// <summary>Also true in the seconds before the first walkthrough opens.</summary>
+    public static bool IsOpenOrDue =>
+        IsOpen || (_instance != null && _instance.IsInvoking(nameof(OpenFirstTime))) ||
+        (_instance == null && PlayerPrefs.GetInt(DonePref, 0) != 1);
+
     private void SetOpen(bool open)
     {
         if (_open == open) return;
         _open = open;
+        IsOpen = open;
 
         var window = FindAnyObjectByType<TransparentWindow>(FindObjectsInactive.Include);
         if (window == null) return;
@@ -182,7 +194,9 @@ public class FirstRunTutorial : MonoBehaviour
                     "The <b>gear</b> beside each symptom opens its settings, severity " +
                     "first among them.\n\n" +
                     "Not sure what a symptom is? The <b>(i)</b> button in the toolbar -- " +
-                    "or <b>F1</b> -- explains every one of them in plain language."
+                    "or <b>F1</b> -- explains every one of them in plain language.\n\n" +
+                    "<b>Visual Aura flickers quickly.</b> Leave it off if flickering images " +
+                    "can trigger seizures in you or in anyone who watches the screen."
         },
         new Page
         {

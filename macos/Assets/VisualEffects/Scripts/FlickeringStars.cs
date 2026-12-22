@@ -17,6 +17,7 @@ public class FlickeringStars : MonoBehaviour
 
     // The shader has fifteen fixed slots.
     private const int MaxCoordinates = 15;
+    private const float MaxWaitSeconds = 5f;
     private static readonly int[] CoordinateIds = BuildCoordinateIds();
     private static readonly int RadiusId = Shader.PropertyToID("_Radius");
     private static readonly int StarRadiusId = Shader.PropertyToID("_StarRadius");
@@ -54,14 +55,10 @@ public class FlickeringStars : MonoBehaviour
         return true;
     }
 
-    // OnEnable, not Start. OnDisable cancels the repeating regeneration, and Start never runs a
-    // second time -- so after one switch off and on, nothing scheduled new stars, every fade
-    // ran out within seconds, and the effect showed nothing while reporting itself enabled.
     void OnEnable()
     {
         if (!EnsureSetup()) return;
-        GenerateRandomCoordinates();
-        InvokeRepeating(nameof(GenerateRandomCoordinates), 5f, 5f);
+        for (int i = 0; i < coordinates.Length; i++) Place(i);
     }
 
     void OnDestroy()
@@ -77,12 +74,20 @@ public class FlickeringStars : MonoBehaviour
         // Update fade states for each coordinate
         for (int i = 0; i < coordinates.Length; i++)
         {
+            // Each speck moves on when its own fade has ended. They were all replaced every
+            // five seconds, which cut most of them off in the middle.
+            if (currentTime > fadeOutEndTimes[i] + fadeOutDuration) Place(i);
+
             float timeSinceFadeInStart = currentTime - fadeInStartTimes[i];
             float timeSinceFadeOutEnd = currentTime - fadeOutEndTimes[i];
 
             // Determine fade factor based on current time
             float fade = 0.0f;
-            if (timeSinceFadeInStart < fadeInDuration)
+            if (timeSinceFadeInStart < 0f)
+            {
+                fade = 0f; // still waiting for its turn
+            }
+            else if (timeSinceFadeInStart < fadeInDuration)
             {
                 fade = Mathf.Clamp01(timeSinceFadeInStart / fadeInDuration);
             }
@@ -94,11 +99,6 @@ public class FlickeringStars : MonoBehaviour
             coordinates[i].z = starRadius; // live, so the slider takes effect now, not at the next regeneration
             coordinates[i].w = fade; // Store fade value in the 'w' component
         }
-    }
-
-    void OnDisable()
-    {
-        CancelInvoke(nameof(GenerateRandomCoordinates));
     }
 
     void OnRenderImage(RenderTexture source, RenderTexture destination)
@@ -125,19 +125,12 @@ public class FlickeringStars : MonoBehaviour
         Graphics.Blit(source, destination, starMaterial);
     }
 
-    void GenerateRandomCoordinates()
+    // A new speck at a random place near the centre, after a random wait.
+    private void Place(int i)
     {
-        Vector2 center = new Vector2(0.5f, 0.5f); // Center of the screen, normalized
-        if (coordinates == null) return;
-        for (int i = 0; i < coordinates.Length; i++)
-        {
-            Vector2 randomPoint = center + Random.insideUnitCircle * radius;
-            coordinates[i] = new Vector4(randomPoint.x, randomPoint.y, starRadius, 0.0f); // Initialize with 0 visibility
-
-            // Set random start times for fade-in and fade-out
-            float randomDelay = Random.Range(0.0f, 5.0f);
-            fadeInStartTimes[i] = Time.time + randomDelay;
-            fadeOutEndTimes[i] = fadeInStartTimes[i] + fadeInDuration; // Fade-out starts after fade-in
-        }
+        Vector2 point = new Vector2(0.5f, 0.5f) + Random.insideUnitCircle * radius;
+        coordinates[i] = new Vector4(point.x, point.y, starRadius, 0f);
+        fadeInStartTimes[i] = Time.time + Random.Range(0f, MaxWaitSeconds);
+        fadeOutEndTimes[i] = fadeInStartTimes[i] + fadeInDuration; // the fade-out follows
     }
 }

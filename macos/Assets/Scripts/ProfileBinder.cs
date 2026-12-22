@@ -57,8 +57,10 @@ public static class ProfileBinder
                    LegacyFields = new[] { "maxCPD" }, FromLegacy = VisSim.myBlur.LogMarFromMaxCPD, Fields = F() },
 
         new Bind { Filter = "bcg", EffectObject = "Contrast Sensitivity",
+                   // Percent, and negative is a loss: severity is the share of contrast lost.
+                   // The range was 0 to 1, a gain of one percent at the most.
                    Get = s => s.myBrightnessContrastGamma, SeverityField = "Contrast",
-                   SevMin = 0f, SevMax = 1f,
+                   SevMin = 0f, SevMax = -100f,
                    Fields = F("brightness", "Brightness", "contrast", "Contrast", "gamma", "Gamma") },
 
         new Bind { Filter = "cvd", EffectObject = "Color vision deficiency", Get = s => s.myRecolour,
@@ -94,7 +96,7 @@ public static class ProfileBinder
                    Fields = F("axis", "direction_deg") },
 
         new Bind { Filter = "teichopsia", EffectObject = "Teichopsia", Get = s => s.myTeichopsia,
-                   SeverityField = "Strength", SevMin = 0f, SevMax = 1.5f, Fields = F() },
+                   SeverityField = "Strength", SevMin = 0f, SevMax = 1f, Fields = F() },
 
         new Bind { Filter = "bloom", EffectObject = "Glare Vision/photophobia", Get = s => s.myBloom,
                    SeverityField = "intensity", SevMin = 0f, SevMax = 1.5f,
@@ -102,7 +104,7 @@ public static class ProfileBinder
                               "blur_size", "blurSize") },
 
         new Bind { Filter = "floaters", EffectObject = "Retinopathy", Get = s => s.myFloaters,
-                   SeverityField = "intensity", SevMin = 0f, SevMax = 2f,
+                   SeverityField = "intensity", SevMin = 0f, SevMax = 1f,
                    Fields = F("floater_size", "floaterSize", "center", "center",
                               "n_floaters", "floaterDensity") },
 
@@ -252,7 +254,8 @@ public static class ProfileBinder
                 string field;
                 if (prop.Name == bind.SeverityField)
                     field = prop.Name;
-                else if (!bind.Fields.TryGetValue(prop.Name, out field))
+                else if (!bind.Fields.TryGetValue(prop.Name, out field) &&
+                         !TryParameter(target, prop.Name, out field))
                 {
                     report.Unsupported.Add($"{f.Name}.{prop.Name}");
                     continue;
@@ -308,6 +311,10 @@ public static class ProfileBinder
                 object v = ReadField(target, b.SeverityField);
                 if (v != null) o[b.SeverityField] = JToken.FromObject(v);
             }
+            // Everything else the settings panel offers, under the field's own name.
+            foreach (var f in EffectParameters.Saved(target.GetType()))
+                if (f.Name != b.SeverityField && !b.Fields.ContainsValue(f.Name))
+                    o[f.Name] = JToken.FromObject(Convertible(f.GetValue(target)));
             filters.Add(o);
         }
 
@@ -322,6 +329,14 @@ public static class ProfileBinder
     }
 
     // ------------------------------------------------------------------ reflection
+
+    private static bool TryParameter(object target, string name, out string field)
+    {
+        field = null;
+        foreach (var f in EffectParameters.Saved(target.GetType()))
+            if (f.Name == name) { field = name; return true; }
+        return false;
+    }
 
     private static object ReadField(object target, string name)
     {
@@ -427,8 +442,7 @@ public static class ProfileBinder
             // the Load button works throughout. So a profile loaded before the list was ever
             // shown updated no rows at all, and the list appeared later still saying nothing
             // was on.
-            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,
-                                                                              FindObjectsSortMode.None))
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
             {
                 if (t.name != "VerticalMenu") continue;
                 _menu = t;

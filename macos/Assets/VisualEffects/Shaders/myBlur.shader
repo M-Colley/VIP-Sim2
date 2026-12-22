@@ -24,6 +24,7 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 		CGINCLUDE
 
 		#include "UnityCG.cginc"
+		#include "./OVShelperFuncs.cginc"
 
 		sampler2D _MainTex;
 		half4 _MainTex_ST;
@@ -91,6 +92,28 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			color.a = tex2D(_MainTex, UnityStereoScreenSpaceUVAdjust(uv, _MainTex_ST)).a;
 			return color;
 		}
+
+		// The last pass at full size. The blurred window reaches past its own edge, where the
+		// overlay is transparent and the light would land on the desktop.
+		half4 fragBlurLast(v2f_withBlurCoords i) : SV_Target
+		{
+			half4 color = fragBlur(i);
+			return half4(withinAlpha(color.rgb, color.a), color.a);
+		}
+
+		sampler2D _Sharp;
+		float4 _Sharp_TexelSize;
+
+		// The half-resolution blur at full size again, with the alpha of the original image.
+		half4 fragEnlarge(v2f_img i) : SV_Target
+		{
+			float2 uv = i.uv;
+			#if UNITY_UV_STARTS_AT_TOP
+			if (_Sharp_TexelSize.y < 0) uv.y = 1 - uv.y;
+			#endif
+			half a = tex2D(_Sharp, uv).a;
+			return half4(withinAlpha(tex2D(_MainTex, i.uv).rgb, a), a);
+		}
 	ENDCG
 
 
@@ -116,6 +139,26 @@ Shader "Hidden/myBlur" { // defines the name of the shader
 			CGPROGRAM
 			#pragma vertex vertBlurHorizontal
 			#pragma fragment fragBlur
+			ENDCG
+		}
+
+		// Pass 2: Enlarge the half-resolution result
+		Pass{
+			ZTest Always
+			Cull Off
+			CGPROGRAM
+			#pragma vertex vert_img
+			#pragma fragment fragEnlarge
+			ENDCG
+		}
+
+		// Pass 3: Pass 1 as the last one
+		Pass{
+			ZTest Always
+			Cull Off
+			CGPROGRAM
+			#pragma vertex vertBlurHorizontal
+			#pragma fragment fragBlurLast
 			ENDCG
 		}
 

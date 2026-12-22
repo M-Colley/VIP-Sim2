@@ -85,7 +85,7 @@ namespace Christina.UI
         }
 
 
-        private void Toggle()
+        public void Toggle()
         {
             if (_toggleSwitchGroupManager != null)
                 _toggleSwitchGroupManager.ToggleGroup(this);

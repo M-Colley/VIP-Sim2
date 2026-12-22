@@ -15,12 +15,25 @@ public class HideMenu : MonoBehaviour
     // immediately P/Invokes. On Linux the call cannot resolve, so the touch itself is what
     // produced the DllNotFoundException spam -- disabling the manager afterwards does not
     // help, because the next read just creates another one. The only fix is not to ask.
-    // Capture is unavailable on Linux until the portal/PipeWire backend lands; see
-    // docs/LINUX_PORT.md. Everything else in VIP-Sim runs.
+    // On Linux the portal's stream takes the place of the selected window. It is polled,
+    // because it starts and ends outside Unity.
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+    private bool _streaming;
+
+    void Update()
+    {
+        bool streaming = LinuxCapture.Status == LinuxCapture.State.Streaming;
+        if (streaming == _streaming) return;
+        _streaming = streaming;
+        HandleActiveWindowChanged(streaming);
+    }
+#endif
+
     void OnEnable()
     {
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
-        HandleActiveWindowChanged(false);
+        _streaming = LinuxCapture.Status == LinuxCapture.State.Streaming;
+        HandleActiveWindowChanged(_streaming);
 #else
         UwcWindowList.OnActiveWindowChanged += HandleActiveWindowChanged;
         HandleActiveWindowChanged(UwcWindowList.thereIsActiveWindow);

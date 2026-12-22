@@ -8,6 +8,9 @@ run it. Unzip the archive first, then either:
 - click **More info → Run anyway** on the SmartScreen dialog, or
 - right-click `VIP-Sim.exe` → **Properties** → tick **Unblock** → OK.
 
+Installed from `VIP-Sim-Windows-x64.msi`, VIP-Sim is in the Start menu and this step falls away
+after the installer's own warning.
+
 Run it from the unzipped folder. `VIP-Sim.exe` needs the `VIP-Sim_Data` folder beside it,
 so moving the exe on its own will not work.
 

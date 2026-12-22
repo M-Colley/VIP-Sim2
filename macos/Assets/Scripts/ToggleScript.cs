@@ -20,7 +20,6 @@ public class ToggleScript : MonoBehaviour
     /// them again when the master switch comes back on would add them to the new one.
     /// </summary>
     public void ForgetSuspended() => lastObjects.Clear();
-
     public void Awake()
     {
     }
@@ -37,24 +36,6 @@ public class ToggleScript : MonoBehaviour
         else
         {
             Debug.LogWarning("The provided GameObject is null.");
-        }
-    }
-
-    public void DisableAllMonoBehaviours(){
-        GameObject[] enableObjects = GameObject.FindGameObjectsWithTag("Enable");
-        lastObjects.Clear();
-
-        foreach(GameObject obj in enableObjects){
-            Image image = obj.GetComponent<Image>();
-
-            if (image != null && image.sprite == enableOnBGSprite){
-                Button button = obj.GetComponent<Button>();
-                
-                if(button != null){
-                    lastObjects.Add(obj);
-                    button.onClick.Invoke();
-                }
-            }
         }
     }
 
@@ -75,7 +56,7 @@ public class ToggleScript : MonoBehaviour
     }
 
     // This function toggles all MonoBehaviour scripts on the provided GameObject
-    public void ToggleAllMonoBehaviours(GameObject target)
+    public void DisableAllMonoBehaviours()
     {
         /*
         // Get all MonoBehaviour components attached to the target GameObject
@@ -92,7 +73,9 @@ public class ToggleScript : MonoBehaviour
         }*/
 
         // Find all GameObjects with the tag "Enable"
+
         GameObject[] enableObjects = GameObject.FindGameObjectsWithTag("Enable");
+        lastObjects.Clear();    
 
         foreach (GameObject obj in enableObjects)
         {
@@ -130,7 +113,9 @@ public class ToggleScript : MonoBehaviour
                 if (button != null)
                 {
                     // Invoke the button's onClick event
+                    lastObjects.Add(obj);
                     button.onClick.Invoke();
+                    Debug.Log("Invoked Click");
                 }
                 else
                 {
@@ -144,17 +129,45 @@ public class ToggleScript : MonoBehaviour
         }
     }
 
-    public void EnableAllMonoBehaviors(){
-        foreach(GameObject obj in lastObjects){
+    public void EnableAllMonoBehaviours()
+    {
+        /*
+        // Get all MonoBehaviour components attached to the target GameObject
+        MonoBehaviour[] monoBehaviours = target.GetComponents<MonoBehaviour>();
+
+        // Iterate through each MonoBehaviour and toggle its enabled state
+        foreach (MonoBehaviour monoBehaviour in monoBehaviours)
+        {
+            if (monoBehaviour.enabled)
+            {
+                monoBehaviour.enabled = !monoBehaviour.enabled;
+            }   
+
+        }*/
+
+        // Find all GameObjects with the tag "Enable"
+
+        //GameObject[] enableObjects = GameObject.FindGameObjectsWithTag("Enable");
+        Debug.Log(lastObjects.Count);
+
+        foreach (GameObject obj in lastObjects)
+        {
+                // Get the Button component from the GameObject
             Button button = obj.GetComponent<Button>();
 
-            if(button != null){
-                button.onClick.Invoke();
-            } else {
-                
+            if (button != null)
+            {
+                    // Invoke the button's onClick event
+                    button.onClick.Invoke();
+            }
+            else
+            {
+                    Debug.LogWarning($"No Button component found on {obj.name}");
             }
         }
     }
+
+
 
     public void setFillGreenColor()
     {

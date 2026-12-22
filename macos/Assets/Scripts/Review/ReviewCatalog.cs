@@ -37,6 +37,66 @@ namespace VipSim.Review
         public static (string Label, string Term) SymptomNames(string filter) =>
             filter != null && Names.TryGetValue(filter, out var n) ? n : (filter ?? "", "");
 
+        // Effect fields, and the profile's own names where they differ.
+        private static readonly Dictionary<string, string> Parameters =
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["radius_deg"] = "Radius",
+                ["logMAR"] = "Acuity loss",
+                ["anomType"] = "Type",
+                ["Brightness"] = "Brightness",
+                ["Contrast"] = "Contrast",
+                ["Gamma"] = "Gamma",
+                ["severityIndex"] = "Severity",
+                ["foveat_d"] = "Frequency",
+                ["rise_d"] = "Speed",
+                ["rise_exp"] = "Fade",
+                ["amp_deg"] = "Range",
+                ["floaterType"] = "Type",
+                ["floaterSize"] = "Floater size",
+                ["floaterDensity"] = "Floater density",
+                ["circleRadius"] = "Radius",
+                ["center"] = "Around the centre",
+                ["Mode"] = "Motion",
+                ["Speed"] = "Speed",
+                ["displacementAmount"] = "Severity",
+                ["vortexRadius"] = "Radius",
+                ["suctionStrength"] = "Strength",
+                ["innerCircleRadius"] = "Radius",
+                ["noiseAmount"] = "Noise",
+                ["fadeWidth"] = "Fade",
+                ["opacity"] = "Opacity",
+                ["radius"] = "Spawn radius",
+                ["starRadius"] = "Star size",
+                ["fadeInDuration"] = "Fade-in duration",
+                ["fadeOutDuration"] = "Fade-out duration",
+                ["pixelRadius"] = "Strength",
+                ["intensity"] = "Intensity",
+                ["blurSize"] = "Size",
+                ["Strength"] = "Strength",
+                ["Frequency"] = "Frequency",
+                ["Amplitude"] = "Amplitude",
+                ["threshold"] = "Threshold",
+                ["gazeContingent"] = "Follow gaze",
+                ["useFrosting"] = "Frosting",
+                ["cvd_type"] = "Type",
+                ["n_floaters"] = "Floater density",
+                ["edge_width"] = "Fade",
+            };
+
+        public static bool HasParameterLabel(string parameter) => Parameters.ContainsKey(parameter);
+
+        /// <summary>The name of a parameter as the settings panel and the report show it.</summary>
+        public static string ParameterLabel(string parameter)
+        {
+            if (Parameters.TryGetValue(parameter, out string label)) return label;
+            // A profile may say floater_size for floaterSize, or contrast for Contrast.
+            string plain = parameter.Replace("_", "");
+            foreach (var p in Parameters)
+                if (string.Equals(p.Key.Replace("_", ""), plain, StringComparison.OrdinalIgnoreCase)) return p.Value;
+            return parameter;
+        }
+
         /// <summary>
         /// The physical unit a profile parameter is stored in, from its name. Every other
         /// parameter is a position on the effect's own scale. The report labels those values

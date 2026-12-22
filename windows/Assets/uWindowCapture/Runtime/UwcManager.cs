@@ -132,8 +132,18 @@ public class UwcManager : MonoBehaviour
         get { return Lib.IsWindowsGraphicsCaptureCursorCaptureEnabledApiSupported(); }
     }
 
+    // The Linux player has no such library, and LinuxCapture does its work there.
+    static bool hasLibrary
+    {
+        get { return Application.platform != RuntimePlatform.LinuxPlayer; }
+    }
+
     void Awake()
     {
+        if (!hasLibrary) {
+            enabled = false;
+            return;
+        }
         Lib.SetDebugMode(debugMode);
         Lib.Initialize();
         renderEventFunc_ = Lib.GetRenderEventFunc();
@@ -147,17 +157,19 @@ public class UwcManager : MonoBehaviour
     void OnApplicationQuit()
     {
         Resources.UnloadUnusedAssets();
-        Lib.Finalize();
+        if (hasLibrary) Lib.Finalize();
     }
 
     void OnEnable()
     {
+        if (!hasLibrary) return;
         Lib.SetLogFunc(onDebugLog);
         Lib.SetErrorFunc(onDebugErr);
     }
 
     void OnDisable()
     {
+        if (!hasLibrary) return;
         Lib.SetLogFunc(null);
         Lib.SetErrorFunc(null);
     }

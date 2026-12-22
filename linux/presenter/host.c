@@ -49,6 +49,7 @@ static struct {
     uint32_t  fstride;
     unsigned  fseq;
 
+    struct wl_list outputs;     // wl_output resources, told when the overlay changes size
     struct wl_list pointers;    // wl_pointer resources
     struct wl_list keyboards;   // wl_keyboard resources
     bool           pointer_in;  // the pointer is currently over the player's surface
@@ -71,7 +72,7 @@ static uint32_t now_ms(void)
 // single global slot would let a cursor commit release or overwrite the window's.
 struct surf {
     struct wl_resource *pending_buffer;   // attached, not yet committed
-    struct wl_resource *frame_callback;   // owed a done event at the next commit
+    struct wl_list      frame_callbacks;  // each is owed a done event at the next commit
     struct wl_listener  buffer_destroyed; // clears pending_buffer if the client destroys it
 };
 
@@ -92,15 +93,23 @@ static void surf_drop_buffer(struct surf *s)
 
 static void callback_destroyed(struct wl_resource *cb)
 {
-    struct surf *s = wl_resource_get_user_data(cb);
-    if (s && s->frame_callback == cb) s->frame_callback = NULL;
+    wl_list_remove(wl_resource_get_link(cb));
+}
+
+static void destroy_callbacks(struct surf *s, bool done)
+{
+    struct wl_resource *cb, *next;
+    wl_resource_for_each_safe(cb, next, &s->frame_callbacks) {
+        if (done) wl_callback_send_done(cb, now_ms());
+        wl_resource_destroy(cb);   // unlinks itself
+    }
 }
 
 // Runs for both an explicit destroy request and a client that simply disconnects.
 static void surface_resource_destroyed(struct wl_resource *r)
 {
     struct surf *s = wl_resource_get_user_data(r);
-    if (s->frame_callback) wl_resource_destroy(s->frame_callback);   // clears the slot
+    destroy_callbacks(s, false);
     surf_drop_buffer(s);
     free(s);
 
@@ -141,12 +150,13 @@ static void surface_damage(struct wl_client *c, struct wl_resource *r,
 static void surface_frame(struct wl_client *c, struct wl_resource *r, uint32_t id)
 {
     // The player throttles on this. A callback that is never answered halves its frame
-    // rate, and with a non-zero EGL swap interval would stop it dead.
+    // rate, and with a non-zero EGL swap interval would stop it dead. A list, because a
+    // client may ask more than once before it commits, and EGL and SDL each do.
     struct wl_resource *cb = wl_resource_create(c, &wl_callback_interface, 1, id);
     if (!cb) { wl_client_post_no_memory(c); return; }
     struct surf *s = wl_resource_get_user_data(r);
-    wl_resource_set_implementation(cb, NULL, s, callback_destroyed);
-    s->frame_callback = cb;
+    wl_list_insert(s->frame_callbacks.prev, wl_resource_get_link(cb));
+    wl_resource_set_implementation(cb, NULL, NULL, callback_destroyed);
 }
 
 static void surface_set_opaque_region(struct wl_client *c, struct wl_resource *r,
@@ -253,10 +263,7 @@ static void surface_commit(struct wl_client *c, struct wl_resource *r)
         surf_drop_buffer(s);
     }
 
-    if (s->frame_callback) {
-        wl_callback_send_done(s->frame_callback, now_ms());
-        wl_resource_destroy(s->frame_callback);   // clears the slot
-    }
+    destroy_callbacks(s, true);
 }
 
 static void surface_set_buffer_transform(struct wl_client *c, struct wl_resource *r, int32_t t)
@@ -306,6 +313,7 @@ static void compositor_create_surface(struct wl_client *c, struct wl_resource *r
     if (!s) { wl_client_post_no_memory(c); return; }
     struct surf *st = calloc(1, sizeof *st);
     if (!st) { wl_resource_destroy(s); wl_client_post_no_memory(c); return; }
+    wl_list_init(&st->frame_callbacks);
     wl_resource_set_implementation(s, &surface_impl, st, surface_resource_destroyed);
 }
 
@@ -331,11 +339,23 @@ static void bind_compositor(struct wl_client *c, void *data, uint32_t version, u
 
 // ------------------------------------------------------------------ wl_output
 
+static void output_resource_destroyed(struct wl_resource *r)
+{
+    wl_list_remove(wl_resource_get_link(r));
+}
+
+static void send_output_mode(struct wl_resource *r, int32_t w, int32_t h)
+{
+    wl_output_send_mode(r, WL_OUTPUT_MODE_CURRENT | WL_OUTPUT_MODE_PREFERRED, w, h, 60000);
+}
+
 static void bind_output(struct wl_client *c, void *data, uint32_t version, uint32_t id)
 {
     (void)data;
     struct wl_resource *r = wl_resource_create(c, &wl_output_interface, (int)version, id);
     if (!r) { wl_client_post_no_memory(c); return; }
+    wl_resource_set_implementation(r, NULL, NULL, output_resource_destroyed);
+    wl_list_insert(&H.outputs, wl_resource_get_link(r));
 
     int32_t w = H.out_w > 0 ? H.out_w : 1920;
     int32_t h = H.out_h > 0 ? H.out_h : 1080;
@@ -346,7 +366,7 @@ static void bind_output(struct wl_client *c, void *data, uint32_t version, uint3
     // a player that reports its desktop as 0 x 0.
     wl_output_send_geometry(r, 0, 0, w, h, WL_OUTPUT_SUBPIXEL_UNKNOWN,
                             "VIP-Sim", "overlay", WL_OUTPUT_TRANSFORM_NORMAL);
-    wl_output_send_mode(r, WL_OUTPUT_MODE_CURRENT | WL_OUTPUT_MODE_PREFERRED, w, h, 60000);
+    send_output_mode(r, w, h);
     if (version >= 2) {
         // Scale 1, deliberately: SDL divides the reported size by this, so a 2 here hands
         // the player a half-size desktop and therefore a half-size overlay.
@@ -483,6 +503,20 @@ static const struct xdg_toplevel_interface toplevel_impl = {
 static void xdg_surface_destroy(struct wl_client *c, struct wl_resource *r)
 { (void)c; wl_resource_destroy(r); }
 
+static void configure_toplevel(int32_t w, int32_t h)
+{
+    // ACTIVATED and nothing else -- not FULLSCREEN, however tempting as a way to keep
+    // decorations away. TransparentWindow.RestoreOverlayGeometry forces windowed mode on
+    // Linux, and the two would argue about it for the life of the process.
+    struct wl_array states;
+    wl_array_init(&states);
+    uint32_t *st = wl_array_add(&states, sizeof *st);
+    if (st) *st = XDG_TOPLEVEL_STATE_ACTIVATED;
+    xdg_toplevel_send_configure(H.xdg_toplevel, w, h, &states);
+    wl_array_release(&states);
+    xdg_surface_send_configure(H.xdg_surface, wl_display_next_serial(H.display));
+}
+
 static void xdg_surface_get_toplevel(struct wl_client *c, struct wl_resource *r, uint32_t id)
 {
     struct wl_resource *t = wl_resource_create(c, &xdg_toplevel_interface,
@@ -497,18 +531,8 @@ static void xdg_surface_get_toplevel(struct wl_client *c, struct wl_resource *r,
     // The first configure goes out now, before the client has committed anything. SDL waits
     // for it in an untimed loop, so a host that waits for a buffer and a client that waits
     // for a configure simply stop, with no error printed on either side.
-    //
-    // ACTIVATED and nothing else -- not FULLSCREEN, however tempting as a way to keep
-    // decorations away. TransparentWindow.RestoreOverlayGeometry forces windowed mode on
-    // Linux, and the two would argue about it for the life of the process.
-    struct wl_array states;
-    wl_array_init(&states);
-    uint32_t *st = wl_array_add(&states, sizeof *st);
-    if (st) *st = XDG_TOPLEVEL_STATE_ACTIVATED;
-    xdg_toplevel_send_configure(t, w, h, &states);
-    wl_array_release(&states);
-
-    xdg_surface_send_configure(r, wl_display_next_serial(H.display));
+    H.xdg_surface = r;
+    configure_toplevel(w, h);
     printf("[host] the player asked for a toplevel; configured %dx%d.\n", w, h);
 }
 
@@ -645,6 +669,7 @@ const char *vipsim_host_start(void)
         return NULL;
     }
     H.loop = wl_display_get_event_loop(H.display);
+    wl_list_init(&H.outputs);
     wl_list_init(&H.pointers);
     wl_list_init(&H.keyboards);
     H.keymap_fd = -1;
@@ -712,8 +737,22 @@ void vipsim_host_flush(void)
 
 void vipsim_host_set_output_size(int32_t width, int32_t height)
 {
+    if (width <= 0 || height <= 0 || (width == H.out_w && height == H.out_h)) return;
     H.out_w = width;
     H.out_h = height;
+    if (!H.display) return;   // called before the host starts; bind and get_toplevel use it
+
+    // A display that changed its resolution or scale while the player runs. Unity takes the
+    // overlay's size from the output, so both have to say the same.
+    struct wl_resource *r;
+    wl_resource_for_each(r, &H.outputs) {
+        send_output_mode(r, width, height);
+        if (wl_resource_get_version(r) >= WL_OUTPUT_DONE_SINCE_VERSION) wl_output_send_done(r);
+    }
+    if (H.xdg_toplevel && H.xdg_surface) {
+        configure_toplevel(width, height);
+        printf("[host] overlay is now %dx%d; told the player.\n", width, height);
+    }
 }
 
 bool vipsim_host_has_client(void)

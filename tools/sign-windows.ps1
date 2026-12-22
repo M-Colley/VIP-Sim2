@@ -19,12 +19,21 @@
 .PARAMETER BuildDir
     Folder containing VIP-Sim.exe.
 
+.PARAMETER Thumbprint
+    SHA-1 thumbprint of a certificate in the Windows certificate store. Certificates issued
+    since June 2023 are on a hardware token or in a cloud key store and cannot be exported as
+    a .pfx; their driver puts them in this store. List them with
+    Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert
+
 .PARAMETER CertPath
-    Path to a .pfx code-signing certificate.
+    Path to a .pfx code-signing certificate, for certificates that still have one.
 
 .PARAMETER CertPassword
     Password for the .pfx. Prompted for securely if omitted -- do not pass this on a
     command line you would rather not have in your shell history.
+
+.EXAMPLE
+    .\sign-windows.ps1 -BuildDir "C:\...\VIP-Sim-Windows-Build" -Thumbprint "0123456789ABCDEF0123456789ABCDEF01234567"
 
 .EXAMPLE
     .\sign-windows.ps1 -BuildDir "C:\...\VIP-Sim-Windows-Build" -CertPath "C:\certs\vipsim.pfx"
@@ -35,10 +44,12 @@
     certificate additionally carries instant SmartScreen reputation; a standard OV one
     accumulates reputation over time and downloads may still be warned about at first.
 #>
+[CmdletBinding(DefaultParameterSetName = "Store")]
 param(
     [Parameter(Mandatory = $true)][string]$BuildDir,
-    [Parameter(Mandatory = $true)][string]$CertPath,
-    [SecureString]$CertPassword,
+    [Parameter(Mandatory = $true, ParameterSetName = "Store")][string]$Thumbprint,
+    [Parameter(Mandatory = $true, ParameterSetName = "File")][string]$CertPath,
+    [Parameter(ParameterSetName = "File")][SecureString]$CertPassword,
     [string]$TimestampUrl = "http://timestamp.digicert.com"
 )
 
@@ -46,7 +57,7 @@ $ErrorActionPreference = "Stop"
 
 $exe = Join-Path $BuildDir "VIP-Sim.exe"
 if (-not (Test-Path $exe))   { throw "VIP-Sim.exe not found in $BuildDir" }
-if (-not (Test-Path $CertPath)) { throw "certificate not found: $CertPath" }
+if ($CertPath -and -not (Test-Path $CertPath)) { throw "certificate not found: $CertPath" }
 
 $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match "x64" } |
@@ -54,9 +65,14 @@ $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurs
             Select-Object -First 1 -ExpandProperty FullName
 if (-not $signtool) { throw "signtool.exe not found. Install the Windows SDK (Signing Tools component)." }
 
-if (-not $CertPassword) { $CertPassword = Read-Host "Certificate password" -AsSecureString }
-$plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-             [Runtime.InteropServices.Marshal]::SecureStringToBSTR($CertPassword))
+if ($Thumbprint) {
+    $certificate = @("/sha1", $Thumbprint)
+    $name = "certificate $Thumbprint"
+} else {
+    if (-not $CertPassword) { $CertPassword = Read-Host "Certificate password" -AsSecureString }
+    $certificate = @("/f", $CertPath, "/p", (New-Object PSCredential "pfx", $CertPassword).GetNetworkCredential().Password)
+    $name = Split-Path $CertPath -Leaf
+}
 
 # Every DLL and EXE in the build that is not already validly signed. Plugins\ alone is not
 # enough: an IL2CPP build keeps GameAssembly.dll and UnityPlayer.dll at the root, and an
@@ -68,9 +84,9 @@ $targets = @($all | Where-Object { (Get-AuthenticodeSignature $_.FullName).Statu
                     Sort-Object @{ Expression = { $_.Extension -eq ".exe" } }, FullName |
                     Select-Object -ExpandProperty FullName)
 
-Write-Host "Signing $($targets.Count) file(s) with $(Split-Path $CertPath -Leaf)"
+Write-Host "Signing $($targets.Count) file(s) with $name"
 foreach ($t in $targets) {
-    & $signtool sign /f $CertPath /p $plain /fd SHA256 /tr $TimestampUrl /td SHA256 /q $t
+    & $signtool sign @certificate /fd SHA256 /tr $TimestampUrl /td SHA256 /q $t
     if ($LASTEXITCODE -ne 0) { throw "signing failed: $t" }
 }
 

@@ -25,6 +25,7 @@ Shader "Hidden/VisSim/myDistortionMap"
 				sampler2D _WarpTextureX;
 				half4 _WarpTextureX_ST;
 				sampler2D _WarpTextureY;
+				float _Aspect;
 				half4 _WarpTextureY_ST;
 				half _MouseX, _MouseY;
 
@@ -53,7 +54,8 @@ Shader "Hidden/VisSim/myDistortionMap"
 						_MouseY = 1.0 - _MouseY;
 					# endif
 					float2 mouseOffset = (half2(0.5, 0.5) - half2(_MouseX, _MouseY)); // map 0-1 (min/max of screen) to -.5 to +.5
-					float2 degcoords = i.uv - mouseOffset; 
+					// In frame heights, so the map is as wide as it is tall on any screen.
+					float2 degcoords = (i.uv - mouseOffset - 0.5) * float2(_Aspect, 1.0) + 0.5;
 					degcoords = degcoords*.5 + .25; // map 0-1 to 0.25-0.75 (i.e., since deg tex is twice as big) [this has to be a hack! must be a better way of doing this...)
 
 					// is this necessary???
@@ -85,7 +87,7 @@ Shader "Hidden/VisSim/myDistortionMap"
 					}
 
 					float2 offset = i.uv;
-					offset.x += xOffset;
+					offset.x += xOffset / _Aspect;
 					offset.y += yOffset;
 					
 					return tex2D(_MainTex, UnityStereoScreenSpaceUVAdjust(offset, _MainTex_ST));

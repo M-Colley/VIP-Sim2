@@ -14,105 +14,19 @@
 
 ---
 
+## Overview
 
+VIP-Sim is a desktop overlay that simulates 18 symptoms of vision impairment on top of any application on Windows, macOS and Linux (Wayland compositors with layer-shell). The symptoms follow the mouse or, with a webcam, the gaze. Clicks pass through the overlay, so the application underneath stays usable. Product teams record review findings with images, settings and requirements from EN 301 549 and WCAG 2.2.
 
-## 🆕 What's new in version 2.0
+VIP-Sim was developed in a participatory design process with seven people with vision impairments, and most of them felt that it could replicate their symptoms. They were also concerned that a simulation could replace them in design processes and that it may misrepresent the experiences of others. The method and the results are in the [UIST'25 paper](https://doi.org/10.1145/3746059.3747704). Use VIP-Sim alongside testing with people with vision impairments.
 
-VIP-Sim 2.0 is a substantial rebuild of the version described in the UIST'25 paper. The
-research contribution is unchanged — same participatory design, same symptom set — but
-almost everything around it has been repaired or replaced. The short version: **the
-simulation now renders what it claims to, on both platforms, and the tool can be handed to
-someone who was not in the room when it was written.**
-
-### Simulation correctness
-
-- **Seven shaders produced nothing when switched on alone.** They blended their output
-  against its own alpha, squaring it; on a compositor-backed overlay the result was
-  invisible. Found by measuring the alpha channel rather than by looking, because a wrong
-  alpha and a dead effect are indistinguishable on screen. This is the most consequential
-  fix in the release: some symptoms simply did not work.
-- **Captured windows are drawn 1:1 where the window actually is**, aligned to the painted
-  frame rather than the invisible resize border, and correct on non-primary monitors.
-- **The retired VR rig is gone.** Every effect existed twice, once per eye, from the
-  FOVE-era stereo setup — 38 live components and a per-frame linking mechanism for a
-  monoscopic product. 816 lines removed, output verified identical before and after. That
-  duplication is what made the alpha bug so hard to find: "the effect is enabled" was true
-  of an instance that never reached the screen.
-
-### macOS
-
-- **It runs.** The macOS build previously compiled but had never been launched. It now
-  builds as a signed-ready universal binary, and the transparency, capture and permission
-  paths have been exercised.
-- **Captures keep their own shape** instead of being stretched to the screen's aspect.
-- **The bundle identifier is pinned.** It was being derived from the product name at build
-  time, so renaming the app silently invalidated every Screen Recording and Camera
-  permission the user had granted.
-
-### Usable without prior knowledge
-
-- **Plain-language symptom names** in place of clinical vocabulary, grouped by the part of
-  vision they affect, with condition presets.
-- **An in-app reference (F1)** explaining every symptom beside its clinical term, and a
-  **first-run tutorial**. Previously the panel was discoverable only if you already knew
-  it was there.
-- **Mouse-following is the default**, so the webcam is not touched at launch; eye tracking
-  is opt-in.
-- **Multi-monitor support** — move the overlay to whichever display the work is on.
-
-### The tool's own accessibility
-
-A simulator for finding visual-accessibility failures that a low-vision designer could not
-operate would be indefensible. Keyboard operation, a visible focus indicator, text size
-from 80% to 250%, and a high-contrast palette. What still does not work — screen readers
-— is stated plainly in [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) rather than left
-implied.
-
-### Distribution and licensing
-
-- **ALGLIB replaced** with a self-contained RBF interpolator, removing a GPL dependency
-  that would have prevented distribution.
-- **Third-party notices ship with the binaries**, which MIT requires and the previous
-  release did not do.
-- **Telemetry is consent-gated and off by default**; the update check sends no identifier.
-- **Unity 6.5 (6000.5.8f1)**, 514 compiler warnings down to zero, crash logging, and an
-  in-app route to report a problem.
-
-### Linux
-
-The project builds and runs on Linux for the first time. The overlay itself is not there
-yet, but the Wayland design is proven rather than assumed: a layer-shell presenter spike
-demonstrates per-pixel alpha compositing and click-through. See
-[docs/LINUX_PORT.md](docs/LINUX_PORT.md).
-
-Full detail in [CHANGELOG.md](CHANGELOG.md), including the known limitations.
+[CHANGELOG.md](CHANGELOG.md) lists what changed since the version in the paper.
 
 ---
 
-## 🧠 Overview
+## Installation
 
-**VIP‑Sim** is a symptom-based, Unity-powered desktop overlay simulator that accurately visualizes visual impairments based on real user input. Built through a **participatory design process** with **7 visually impaired participants (VIP)**, VIP‑Sim applies customizable shaders over any Windows/macOS design tool, simulating over **20 impairments** in a **gaze-contingent** manner.
-
-People with vision impairments (VIPs) often rely on their remaining vision when interacting with user interfaces. Simulating visual impairments has proven to be an effective tool for designers, fostering awareness of the challenges faced by VIPs.
-While previous research has introduced various vision impairment simulators, none have yet been developed with the direct involvement of VIPs or thoroughly evaluated from their perspective.
-To address this gap, we developed VIP-Sim. This symptom-based vision simulator was created through a participatory design process tailored explicitly for this purpose, involving N=7 VIPs. The process led to the development of a symptom-based vision simulator. 21 symptoms, like field loss or light sensitivity, can be overlaid on desktop design tools. The results show that most participants felt VIP-Sim could replicate their symptoms.
-VIP-Sim was received positively, but concerns about exclusion in design and comprehensiveness of the simulation remain, mainly whether it represents the experiences of other VIPs.
-
----
-
-## ✨ Key Features
-
-- 🧩 21 customizable symptom shaders (field loss, blur, glare, CVD, etc.)
-- 👁️ Gaze-contingent simulation using webcam-based eye tracking
-- 🧑‍🦯 Built **with and for** people with visual impairments
-- 🪟 Transparent, click-through Unity overlay for any application (e.g. Figma, Adobe XD)
-- ⚙️ Intuitive UI to toggle symptoms and tune severity
-
----
-
-## 📦 Installation
-
-We are currently in release 1.9.
+The [Releases page](https://github.com/M-Colley/VIP-Sim2/releases) has the current version. [docs/INSTALL.md](docs/INSTALL.md) has the steps for each platform.
 
 ### Prerequisites
 
@@ -126,7 +40,7 @@ If you want to use our shaders for your own project or use/contribute to VIP-Sim
 Building macOS from Windows additionally needs the **Mac Build Support (Mono)** module
 installed in Unity Hub.
 
-### 🚀 Quick Start
+### Quick Start
 
 Download our release to install VIP-Sim on your system.
 
@@ -167,44 +81,39 @@ requirements. VIP-Sim writes `report.html`, `findings.csv` (for Jira or Azure De
 conditions and the method's limitations: use it alongside testing with people with vision
 impairments.
 
-### 🎓 Tutorial
+### Photosensitivity
+
+The visual aura flickers 17.8 times per second. Leave it switched off if flickering images can trigger seizures in you or in anyone who watches the screen.
+
+### Tutorial
 
 <p align="center">
   <img src="images/UI.png" alt="Teaser Figure" width="600"/>
 </p>
-The notebooks/tutorial.ipynb or docs/tutorial.md walks through:
+VIP-Sim shows a short walkthrough on its first start. The **(i)** button or **F1** opens it again, together with a description of every symptom.
 
-Installing and running VIP-Sim
+### Shader Examples
 
-Applying shaders and tuning symptoms
-
-Integrating with design tools
-
-Simulating specific user diagnoses
-
-### 🔍 Shader Examples
-# Overview of Shaders in VIP-Sim
-
-| Shader Name                 | Eye Tracking Required | Parameters                                                                 |
+| Shader Name                 | Eye Tracking Required | Parameters |
 |----------------------------|-----------------------|---------------------------------------------------------------------------|
-| Central Vision Loss        | ✅ Yes                | Size (0 to full screen size)                                               |
-| Hyperopia                  | ❌ No                 | Acuity loss in logMAR (0 = 20/20, 1 = 20/200, 2 = 20/2000)                 |
-| Color Vision Deficiency    | ❌ No                 | Type (Protanomaly, Deuteranomaly, Tritanomaly, Monochrome), Severity (0–100%) |
-| Contrast Sensitivity       | ❌ No                 | Brightness (-1 to 1), Contrast (-1 to 1), Gamma (0 to 1)                   |
-| Metamorphopsia Pointwise   | ✅ Yes                | –                                                                         |
-| Nystagmus                  | ❌ No                 | Speed (0–1 s), Amplitude (0.1–20 degrees of visual angle)                 |
-| Retinopathy / Floaters     | ✅ Yes                | Color, Opacity, Density, Speed, Centering, Radius                         |
-| Teichopsia                 | ✅ Yes                | Strength (0–1)                                                            |
-| Metamorphopsia Overlay     | ❌ No                 | Speed, Frequency, Amplitude (each 0–1)                                    |
-| Glare / Photophobia        | ❌ No                 | Intensity, Blur, Threshold (each 0–1)                                     |
-| Peripheral Vision Loss     | ✅ Yes                | Size (0 to full screen size)                                              |
-| Cataracts                  | ❌ No                 | Severity (0–1), Frosting                                                  |
-| In-Filling                 | ✅ Yes                | Size (0 to ¼ of screen size)                                              |
-| Double Vision              | ❌ No                 | Displacement (0 to ¼ of screen size)                                      |
-| Distortion                 | ✅ Yes                | Radius, Suction Strength, Inner Radius, Noise Amount                      |
-| Foveal Darkness            | ✅ Yes                | Size, Fade, Opacity (each 0–1)                                            |
-| Flickering Stars           | ❌ No                 | Radius, Fade                                                              |
-| Detail Loss                | ❌ No                 | Severity via number of clusters (10 to 1000)                              |
+| Central Vision Loss        | Yes                | Radius in degrees of visual angle |
+| Hyperopia                  | No                 | Acuity loss in logMAR (0 = 20/20, 1 = 20/200, 2 = 20/2000) |
+| Color Vision Deficiency    | No                 | Type (Protanomaly, Deuteranomaly, Tritanomaly, Monochrome), Severity (0–100%) |
+| Contrast Sensitivity       | No                 | Brightness (-100 to 100%), Contrast (-100 to 100%), Gamma |
+| Metamorphopsia Pointwise   | Yes                | – |
+| Nystagmus                  | No                 | Speed (0–1 s), Amplitude (0.1–20 degrees of visual angle) |
+| Retinopathy / Floaters     | Yes                | Color, Opacity, Density, Speed, Centering, Radius |
+| Teichopsia                 | Yes                | Strength (0–1) |
+| Metamorphopsia Overlay     | No                 | Speed, Frequency, Amplitude (each 0–1) |
+| Glare / Photophobia        | No                 | Intensity, Blur, Threshold (each 0–1) |
+| Peripheral Vision Loss     | Yes                | Radius of the remaining field in degrees of visual angle |
+| Cataracts                  | No                 | Severity (0–1), Frosting |
+| In-Filling                 | Yes                | Size (0 to ¼ of screen size) |
+| Double Vision              | No                 | Displacement (0 to ¼ of screen size) |
+| Distortion                 | Yes                | Radius, Suction Strength, Inner Radius, Noise Amount |
+| Foveal Darkness            | Yes                | Size, Fade, Opacity (each 0–1) |
+| Flickering Stars           | No                 | Radius, Fade |
+| Detail Loss                | No                 | Severity via number of clusters (10 to 1000) |
 
 Example shader settings of our participants:
 
@@ -212,7 +121,7 @@ Example shader settings of our participants:
   <img src="images/participants.png" alt="Teaser Figure" width="600"/>
 </p>
 
-### 🛠️ Building and diagnostics
+### Building and diagnostics
 
 Both projects build headlessly:
 
@@ -238,8 +147,9 @@ material and reports PASS/FAIL per shader. Constant alpha rather than a gradient
 deliberate — a gradient cannot tell an effect that *relocates* pixels from one that
 *corrupts* alpha.
 
-Runtime diagnostics are written to the player log. Frame timing and the capture placement
-are logged periodically; **F6** (screenshot of the overlay's own framebuffer, the only way
+Runtime diagnostics are written to the player log. A release build logs the capture placement
+and the running effects when they change. With `-vipsim-dev` it logs them every five seconds,
+together with frame timing and the framebuffer's alpha. **F6** (screenshot of the overlay's own framebuffer, the only way
 to capture a layered window), **F7** (force the effect list visible) and **F8** (framebuffer
 alpha distribution and the cursor→gaze chain) are hotkeys — but note they only fire while
 VIP-Sim holds focus, which as a click-through overlay it usually does not.
@@ -248,13 +158,13 @@ Unity batchmode on some machines fails intermittently — shader-compiler crashe
 violations in the build program, or an error count with no error text. **Retry a failed
 build once before investigating it.**
 
-### 📈 Changelog
+### Changelog
 View all updates in CHANGELOG.md
 
-### 🙌 Contributing
-We welcome bug reports, shader improvements, and new symptom contributions!
+### Contributing
+Bug reports, shader fixes and new symptoms are welcome. Most scripts and shaders exist in both Unity projects: edit the copy in `windows/`, then run `python tools/sync-shared.py`. CI fails when the copies differ.
 
-# 📝 Citation
+# Citation
 If you use VIP-Sim in academic work, please cite:
 
 ```
@@ -269,17 +179,17 @@ If you use VIP-Sim in academic work, please cite:
 }
 ```
 
-# 🛟 Support and documentation
+# Support and documentation
 
 | | |
 |---|---|
-| Report a problem | https://github.com/M-Colley/VIP-Sim2/issues -- also a button in the app under **F1** |
+| Report a problem | https://github.com/M-Colley/VIP-Sim2/issues, also a button in the app under **F1** |
 | Diagnostics to attach | **F1 → Copy diagnostics path**, then attach `Player.log` and `vipsim-errors.log` |
 | Emergency exit | **Ctrl+Alt+Q** always quits |
-| Install notes | [docs/INSTALL.md](docs/INSTALL.md), [docs/MACOS_README.md](docs/MACOS_README.md) |
+| Installation | [docs/INSTALL.md](docs/INSTALL.md), [docs/MACOS_README.md](docs/MACOS_README.md) |
 | What each symptom is | [docs/EFFECTS.md](docs/EFFECTS.md), or press **F1** in the app |
 | Privacy | [docs/PRIVACY.md](docs/PRIVACY.md) |
-| Accessibility | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) -- what works, and what does not |
+| Accessibility | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): what works, and what does not |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
 | For organisations | [docs/ORGANISATIONS.md](docs/ORGANISATIONS.md): review reports, deployment with `policy.json`, data flows, services |
 | Conformance of VIP-Sim itself | [docs/ACR.md](docs/ACR.md), a self-assessment, VPAT 2.5 INT |
@@ -289,22 +199,17 @@ If you use VIP-Sim in academic work, please cite:
 Developer hotkeys (F6/F7/F8/F10/F11) are disabled in release builds. Launch with
 `-vipsim-dev` to enable them.
 
-# 📄 License
+# License
 
 VIP-Sim is released under the **MIT Licence** — see [LICENSE](LICENSE).
 Copyright (c) 2025 Mark Colley and Max Rädler.
-
-Earlier versions of this file said CC BY 4.0. That was wrong for software: Creative
-Commons advises against CC licences for code, and CC BY says nothing about source
-availability or patents, and leaves attribution for a compiled binary undefined. MIT
-is what the `LICENSE` file has always contained and is what applies.
 
 The vendored [UnitEye](packages/uniteye) component is MIT as well.
 Third-party components and their licences are listed in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-# 📬 Contact
+# Contact
 Max Rädler – max.raedler@uni-ulm.de
 Mark Colley - m.colley@ucl.ac.uk
 
-Project Repository: github.com/Max-Raed/VIP-Sim
+Project repository: https://github.com/M-Colley/VIP-Sim2

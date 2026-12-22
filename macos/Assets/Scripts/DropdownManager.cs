@@ -4,7 +4,9 @@ using UnityEngine.UI;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using VipSim.Review;
 using static VisSim.myBloom;
 
 public class DropdownManager : MonoBehaviour
@@ -26,38 +28,47 @@ public class DropdownManager : MonoBehaviour
     [SerializeField] private Sprite backgroundSprite;
     [SerializeField] private Sprite fillSprite;
     [SerializeField] private Sprite checkmarkSprite;
+    [SerializeField] private TMP_FontAsset liberationSansFont;
 
     [SerializeField] private FirestoreRESTManager logger;
 
     private MonoBehaviour currentScript;
     private List<GameObject> uiElements = new List<GameObject>();
 
-    private List<String> fixedInputs = new List<String>();
+
+    private TMP_FontAsset LiberationSansFont
+    {
+        get
+        {
+            if (liberationSansFont == null)
+            {
+                // "Fonts & Materials/" is where TMP keeps it. The bare name is not a
+                // Resources path at all, so this lookup returned null on every run -- which
+                // is why the warning arrived in batches in the player log rather than once,
+                // and why these controls were drawn in whatever font TMP fell back to
+                // rather than the one the rest of the interface uses.
+                liberationSansFont = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+                if (liberationSansFont == null)
+                    liberationSansFont = Resources.Load<TMP_FontAsset>("LiberationSans SDF");
+                if (liberationSansFont == null)
+                    liberationSansFont = TMP_Settings.defaultFontAsset;
+
+                if (liberationSansFont == null)
+                {
+                    Debug.LogWarning("LiberationSans SDF font asset could not be loaded from Resources.");
+                }
+            }
+
+            return liberationSansFont;
+        }
+    }
 
     void Start()
     {
+        _ = LiberationSansFont;
         // Add listener to handle dropdown value change
         dropdown.onValueChanged.AddListener(delegate { DropdownValueChanged(); });
 
-        fixedInputs.Add("LinkEyes");
-        fixedInputs.Add("Foveat_d");
-        fixedInputs.Add("Rise_d");
-        fixedInputs.Add("Rise_exp");
-        fixedInputs.Add("Amp_deg");
-        fixedInputs.Add("kernalSigma");
-        fixedInputs.Add("AutomaticTimer");
-        fixedInputs.Add("useBrightness");
-        fixedInputs.Add("useContrast");
-        fixedInputs.Add("inpainterTexture");
-        fixedInputs.Add("useFieldTexture");
-        fixedInputs.Add("useComputeShader");
-        fixedInputs.Add("baselineErr_deg");
-        fixedInputs.Add("direction_deg");
-        fixedInputs.Add("artificialRotation");
-        fixedInputs.Add("useNullingField");
-        fixedInputs.Add("LumContribution");
-        fixedInputs.Add("blurType");
-        fixedInputs.Add("gazeContingent");
 
         List<string> options = new List<string>();
         /*
@@ -103,7 +114,9 @@ public class DropdownManager : MonoBehaviour
                 options.Add(scriptName);
             }
 
-            script.enabled = false; // Disable all scripts initially
+            // The effects are not switched off here. They are off in the scene, and this
+            // menu starts with the first window that is picked: a profile loaded before
+            // that was switched off again while its rows stayed lit.
         }
 
 
@@ -208,23 +221,14 @@ public class DropdownManager : MonoBehaviour
         foreach (var field in fields)
         {
             // Skip fields that are not supported
-            if (field.FieldType != typeof(float) &&
-                field.FieldType != typeof(bool) &&
-                !field.FieldType.IsEnum
-                || fixedInputs.Contains(field.Name))
-            {
-                continue;
-            }
+            if (!EffectParameters.IsAdjustable(field)) continue;
 
             // Create a label for the field
             GameObject labelObject = new GameObject(field.Name + "Label");
             labelObject.transform.SetParent(uiContainer, false);
             TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
-            // "Fonts & Materials/" is where TMP keeps it; the bare name is not a Resources
-            // path at all, so this returned null and the label was left without a font.
-            label.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF")
-                         ?? TMP_Settings.defaultFontAsset;
-            label.text = renameToReadableParameter(field.Name);
+            label.font = LiberationSansFont;
+            label.text = ReviewCatalog.ParameterLabel(field.Name);
             label.fontSize = fontSize;
             label.color = labelColor;
             label.rectTransform.sizeDelta = new Vector2(labelWidth, 30); // Adjust size as needed
@@ -233,7 +237,7 @@ public class DropdownManager : MonoBehaviour
             // Create appropriate UI element based on the field type
             if (field.FieldType == typeof(float))
             {
-                CreateSlider(field, script);
+                CreateSlider(field, script, label);
             }
             else if (field.FieldType == typeof(bool))
             {
@@ -246,57 +250,22 @@ public class DropdownManager : MonoBehaviour
         }
     }
 
-    private static readonly Dictionary<string, string> Mappings = new Dictionary<string, string>()
+    /// <summary>
+    /// Decimal places that divide a range into 100 to 1000 steps: 2.0 of 20 degrees, 0.0125
+    /// of 0.05.
+    /// </summary>
+    private static int Decimals(float min, float max) =>
+        Mathf.Clamp(2 - Mathf.FloorToInt(Mathf.Log10(Mathf.Max(max - min, 1e-5f))), 0, 6);
+
+    private static string WithValue(FieldInfo field, float value, int decimals)
     {
-        { "radius_deg", "Radius, degrees (-/+)" },
-        { "logMAR", "Acuity loss, logMAR (-/+)" },
-        { "anomType", "Type" },
-        { "Brightness", "Brightness (-/+)" },
-        { "Contrast", "Contrast (-/+)" },
-        { "Gamma", "Gamma (-/+)" },
-        { "severityIndex", "Severity (-/+)" },
-        { "foveat_d", "Frequency (-/+)" },
-        { "rise_d", "Speed (-/+)" },
-        { "rise_exp", "Fade (-/+)" },
-        { "amp_deg", "Range (-/+)" },
-        { "floaterSize", "Floater Size (-/+)" },
-        { "floaterDensity", "Floater Density (-/+)" },
-        { "circleRadius", "Radius (-/+)" },
-        { "Speed", "Speed (-/+)" },
-        { "displacementAmount", "Severity (-/+)" },
-        { "vortexRadius", "Radius (-/+)" },
-        { "suctionStrength", "Strength (-/+)" },
-        { "innerCircleRadius", "Radius (-/+)" },
-        { "noiseAmount", "Noise (-/+)" },
-        { "fadeWidth", "Fade (-/+)" },
-        { "opacity", "Opacity (-/+)" },
-        { "radius", "Spawn Radius (-/+)" },
-        { "starRadius", "Star Size (-/+)" },
-        { "fadeInDuration", "Fade-in Duration (-/+)" },
-        { "fadeOutDuration", "Fade-out Duration (-/+)" },
-        { "pixelRadius", "Strength (-/+)" },
-        { "intensity", "Intensity (-/+)" },
-        { "blurSize", "Size (-/+)" },
-        { "Strength", "Strength (-/+)" },
-        { "Frequency", "Frequency (-/+)" },
-        { "Amplitude", "Amplitude (-/+)" },
-        { "threshold", "Threshold (-/+)" },
-        { "gazeContingent", "Follow Gaze" },
-        { "useFrosting", "Frosting" }
-    };
-    private string renameToReadableParameter(string name)
-    {
-        if (Mappings.TryGetValue(name, out string rightValue))
-        {
-            return rightValue;
-        }
-        else
-        {
-            return name;
-        }
+        string unit = ReviewCatalog.UnitFor(field.Name);
+        return ReviewCatalog.ParameterLabel(field.Name) + ": " +
+               value.ToString("F" + decimals, CultureInfo.InvariantCulture) +
+               (unit == null ? "" : unit.StartsWith("degrees") ? "\u00b0" : " " + unit);
     }
 
-    void CreateSlider(FieldInfo field, MonoBehaviour script)
+    void CreateSlider(FieldInfo field, MonoBehaviour script, TextMeshProUGUI label)
     {
         // Check if the field has a RangeAttribute
         RangeAttribute rangeAttribute = field.GetCustomAttribute<RangeAttribute>();
@@ -315,8 +284,20 @@ public class DropdownManager : MonoBehaviour
         Slider slider = sliderObject.AddComponent<Slider>();
         slider.minValue = minValue;
         slider.maxValue = maxValue;
+        // The field's own value, always. A field at its maximum used to be shown at the
+        // minimum -- a workaround for myBlur storing its slider inverted, which it no longer
+        // does -- so the panel disagreed with the running effect and the first nudge jumped it.
         slider.value = Convert.ToSingle(field.GetValue(script));
-        slider.onValueChanged.AddListener(delegate (float value) { OnSliderValueChanged(field, script, value); });
+        // The number beside the name is the number in the effect, in a saved profile and in a
+        // report: what the slider delivers is rounded to the digits shown.
+        int decimals = Decimals(minValue, maxValue);
+        label.text = WithValue(field, slider.value, decimals);
+        slider.onValueChanged.AddListener(delegate (float value)
+        {
+            value = (float)Math.Round(value, decimals);
+            label.text = WithValue(field, value, decimals);
+            OnSliderValueChanged(field, script, value);
+        });
 
         // Add background image
         GameObject background = new GameObject("Background");
@@ -465,11 +446,13 @@ public class DropdownManager : MonoBehaviour
             tmpDropdown.options.Add(new TMP_Dropdown.OptionData(value.ToString()));
         }
 
-        // Set the current value
-        tmpDropdown.value = Array.IndexOf(Enum.GetValues(field.FieldType), field.GetValue(script));
+        // Set the current value, without the previous effect's listener. One dropdown serves
+        // every effect, and opening the settings of one changed the type of the last.
+        tmpDropdown.onValueChanged.RemoveAllListeners();
+        tmpDropdown.SetValueWithoutNotify(Array.IndexOf(Enum.GetValues(field.FieldType), field.GetValue(script)));
+        tmpDropdown.RefreshShownValue();
 
         // Add listener to handle value changes
-        tmpDropdown.onValueChanged.RemoveAllListeners();
         tmpDropdown.onValueChanged.AddListener(delegate (int value)
         {
             OnDropdownValueChanged(field, script, value);

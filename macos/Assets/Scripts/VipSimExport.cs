@@ -146,7 +146,9 @@ public class VipSimExport : MonoBehaviour
         }
 
         Debug.Log($"[VipSimExport] finding {finding.Id} saved to {ReviewRecorder.Folder} showing {finding.SymptomList()}");
-        Show($"Finding {finding.Id} saved. Describe it under F1, Review.");
+        Show(ReviewRecorder.LastError == null
+                 ? $"Finding {finding.Id} saved. Describe it under F1, Review."
+                 : $"The images of {finding.Id} are saved, the report is not. See F1, Review.");
     }
 
     /// <summary>
@@ -250,13 +252,16 @@ public class VipSimExport : MonoBehaviour
 // OverlayScreen exists. Keying on the BUILD TARGET is what keeps the two projects apart.
 #if UNITY_STANDALONE_WIN
         foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var win = t.window;
             if (win == null || win.width <= 0 || win.height <= 0 || win.isMinimized) continue;
             if (!OverlayScreen.TryGetRect(out RectInt overlay)) continue;
 
-            return new RectInt(win.x - overlay.xMin, win.y - overlay.yMin, win.width, win.height);
+            // What is painted, as the capture is placed. The reported rectangle includes the
+            // invisible resize border, which showed as a strip on three sides of the image.
+            RectInt visible = AlignBoxColliderWithCamera.VisibleRect(win);
+            return new RectInt(visible.x - overlay.xMin, visible.y - overlay.yMin, visible.width, visible.height);
         }
 
         // Nothing captured. Refusing beats writing a frame that is empty by construction.
@@ -276,8 +281,7 @@ public class VipSimExport : MonoBehaviour
         // name. Camera.main is not it -- nothing in this scene carries the MainCamera tag,
         // which is why the diagnostics line prints an empty orthographic size.
         Camera best = null;
-        foreach (var c in FindObjectsByType<Camera>(FindObjectsInactive.Exclude,
-                                                    FindObjectsSortMode.None))
+        foreach (var c in FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
         {
             if (!c.enabled) continue;
             if (c.name == "LeftEye") return c;
@@ -291,7 +295,7 @@ public class VipSimExport : MonoBehaviour
     {
 #if UNITY_STANDALONE_WIN
         foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var win = t.window;
             if (win == null || win.width <= 0 || win.height <= 0 || win.isMinimized) continue;
@@ -314,8 +318,10 @@ public class VipSimExport : MonoBehaviour
         try
         {
             string stamp = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss");
-            return ProfileBinder.Capture(manager, $"saved-{stamp}",
-                                         "Saved with a review finding; reproduces its simulated image.");
+            var profile = ProfileBinder.Capture(manager, $"saved-{stamp}",
+                                                "Saved with a review finding; reproduces its simulated image.");
+            // Without an effect there is nothing to reproduce, and Load refuses the file.
+            return (profile["filters"] as Newtonsoft.Json.Linq.JArray)?.Count > 0 ? profile : null;
         }
         catch (Exception e)
         {

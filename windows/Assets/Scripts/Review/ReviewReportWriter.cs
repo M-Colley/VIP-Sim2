@@ -84,8 +84,9 @@ namespace VipSim.Review
             sb.Append("Simulated symptoms: ").Append(SymptomsWithSettings(f)).Append('\n');
             sb.Append("Viewing conditions: ").Append(f.Viewing.Describe()).Append('\n');
             if (!string.IsNullOrEmpty(f.WindowTitle)) sb.Append("Window: ").Append(f.WindowTitle).Append('\n');
-            sb.Append("Product: ").Append(s.Product).Append(". Reviewer: ").Append(s.Reviewer).Append('.');
-            return sb.ToString();
+            if (!string.IsNullOrWhiteSpace(s.Product)) sb.Append("Product: ").Append(s.Product.Trim()).Append('\n');
+            if (!string.IsNullOrWhiteSpace(s.Reviewer)) sb.Append("Reviewer: ").Append(s.Reviewer.Trim()).Append('\n');
+            return sb.ToString().TrimEnd();
         }
 
         private static string Priority(Impact i)
@@ -105,6 +106,9 @@ namespace VipSim.Review
             {
                 if (i > 0) sb.Append(',');
                 string c = cells[i] ?? "";
+                // A spreadsheet runs a cell that starts like this as a formula, and notes and
+                // window titles are other people's text. The apostrophe marks it as text.
+                if (c.Length > 0 && "=+-@\t\r".IndexOf(c[0]) >= 0) c = "'" + c;
                 if (c.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
                     sb.Append('"').Append(c.Replace("\"", "\"\"")).Append('"');
                 else
@@ -134,7 +138,7 @@ namespace VipSim.Review
         }
 
         private static string ParameterText(Parameter p) =>
-            p.Name + " " + p.Value + (p.Unit == null ? "" : " " + p.Unit);
+            ReviewCatalog.ParameterLabel(p.Name) + " " + p.Value + (p.Unit == null ? "" : " " + p.Unit);
 
         // ------------------------------------------------------------------ HTML
 
@@ -303,7 +307,7 @@ namespace VipSim.Review
                             if (i == 0)
                                 sb.Append("<th scope=\"rowgroup\" rowspan=\"").Append(sym.Parameters.Count.ToString(Inv))
                                   .Append("\">").Append(SymptomCell(sym)).Append("</th>");
-                            sb.Append("<td>").Append(H(p.Name)).Append("</td><td class=\"num\">").Append(H(p.Value))
+                            sb.Append("<td>").Append(H(ReviewCatalog.ParameterLabel(p.Name))).Append("</td><td class=\"num\">").Append(H(p.Value))
                               .Append("</td><td>")
                               .Append(p.Unit != null ? H(p.Unit)
                                       : p.IsNumber ? "<span class=\"muted\">Effect scale, uncalibrated</span>" : "")

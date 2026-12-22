@@ -69,7 +69,16 @@ else
     echo "skipped libvipsim_capture.so (needs libglib2.0-dev and libpipewire-0.3-dev)"
 fi
 
-# 4. Stand-ins for Unity, linked against the real libraries.
+# 4. The nested compositor's own test. Needs no display server: build/testhost
+gcc -g -fsanitize=address,undefined $WARN -I build -I . \
+    -o build/testhost \
+    testhost.c host.c \
+    build/xdg-shell-protocol.c \
+    build/xdg-decoration-protocol.c \
+    $(pkg-config --cflags --libs wayland-client wayland-server)
+echo "built: build/testhost"
+
+# 5. Stand-ins for Unity, linked against the real libraries.
 gcc -O2 $WARN -I . \
     -o build/testproducer \
     testproducer.c -L build -lvipsim_present -Wl,-rpath,'$ORIGIN' -lm

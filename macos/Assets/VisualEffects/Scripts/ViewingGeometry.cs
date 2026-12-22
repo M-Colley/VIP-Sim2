@@ -175,6 +175,13 @@ namespace VisSim
             return new Vector2(10 * cmW, 10 * cmH);
         }
 
+        /// <summary>
+        /// Whether a DISPLAYCONFIG_ROTATION value turns the panel on its side (90 or 270
+        /// degrees). The EDID gives the size of the unrotated panel, so the width across a
+        /// portrait screen is the panel's height.
+        /// </summary>
+        public static bool IsSideways(uint rotation) => rotation == 2 || rotation == 4;
+
         private static void Load()
         {
             if (_loaded) return;
@@ -392,7 +399,8 @@ namespace VisSim
                 };
                 if (GetDeviceInfo(ref target) != 0) return 0f;
                 name = $"{mi.szDevice} {target.monitorFriendlyDeviceName}".Trim();
-                return RegistryEdidWidthCm(target);
+                Vector2 cm = RegistryEdidSizeCm(target);
+                return IsSideways(paths[i].target.rotation) ? cm.y : cm.x;
             }
             return 0f;
         }
@@ -402,18 +410,18 @@ namespace VisSim
         // device path names the instance. It is empty when the monitor's device is not
         // enumerated, which happens with working monitors. Then any instance of the same model
         // is used, since one model has one panel size.
-        private static float RegistryEdidWidthCm(TARGET_DEVICE_NAME target)
+        private static Vector2 RegistryEdidSizeCm(TARGET_DEVICE_NAME target)
         {
             string[] parts = (target.monitorDevicePath ?? "").Split('#');
             if (parts.Length >= 3)
             {
-                float w = RegistryEdidWidthCm($@"{DisplayEnum}\{parts[1]}\{parts[2]}\Device Parameters");
-                if (w > 0f) return w;
+                Vector2 cm = RegistryEdidSizeCm($@"{DisplayEnum}\{parts[1]}\{parts[2]}\Device Parameters");
+                if (cm.x > 0f) return cm;
             }
-            if ((target.flags & EDID_IDS_VALID) == 0) return 0f;
+            if ((target.flags & EDID_IDS_VALID) == 0) return Vector2.zero;
 
             string modelKey = $@"{DisplayEnum}\{PnpId(target.edidManufactureId)}{target.edidProductCodeId:X4}";
-            if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, modelKey, 0, KEY_READ, out IntPtr key) != 0) return 0f;
+            if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, modelKey, 0, KEY_READ, out IntPtr key) != 0) return Vector2.zero;
             try
             {
                 var instance = new StringBuilder(256);
@@ -422,27 +430,27 @@ namespace VisSim
                     uint length = (uint)instance.Capacity;
                     if (RegEnumKeyEx(key, i, instance, ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) != 0)
                         break;
-                    float w = RegistryEdidWidthCm($@"{modelKey}\{instance}\Device Parameters");
-                    if (w > 0f) return w;
+                    Vector2 cm = RegistryEdidSizeCm($@"{modelKey}\{instance}\Device Parameters");
+                    if (cm.x > 0f) return cm;
                 }
             }
             finally
             {
                 RegCloseKey(key);
             }
-            return 0f;
+            return Vector2.zero;
         }
 
-        private static float RegistryEdidWidthCm(string key)
+        private static Vector2 RegistryEdidSizeCm(string key)
         {
             uint size = 0;
             if (RegGetValue(HKEY_LOCAL_MACHINE, key, "EDID", RRF_RT_REG_BINARY, IntPtr.Zero, null, ref size) != 0 || size == 0)
-                return 0f;
+                return Vector2.zero;
             var edid = new byte[size];
             if (RegGetValue(HKEY_LOCAL_MACHINE, key, "EDID", RRF_RT_REG_BINARY, IntPtr.Zero, edid, ref size) != 0)
-                return 0f;
+                return Vector2.zero;
             Vector2? mm = EdidImageSizeMm(edid);
-            return mm.HasValue ? mm.Value.x / 10f : 0f;
+            return mm.HasValue ? mm.Value / 10f : Vector2.zero;
         }
 
         // EDID packs the manufacturer as three 5-bit letters in two big-endian bytes.

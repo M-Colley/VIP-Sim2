@@ -7,7 +7,7 @@
 | Name of product | VIP-Sim |
 | Version | 2.2.2 |
 | Report date | 2026-11-27 |
-| Product description | Desktop overlay for Windows and macOS (Linux experimental) that simulates 21 vision-impairment symptoms over any application. |
+| Product description | Desktop overlay for Windows and macOS (Linux experimental) that simulates 18 vision-impairment symptoms over any application. |
 | Contact | [contact] |
 | Report type | Self-assessment by the project. No third-party audit. |
 | Notes | The unreleased review feature (Review tab, `report.html`, `findings.csv`, `findings.json`) was assessed through code and documentation only. The generated `report.html` is an HTML document that was not evaluated. |
@@ -53,7 +53,7 @@ Doc states that the main toolbar and effect list do not resize with the text-siz
 | 2.1.4 Character Key Shortcuts | Supports | The hotkeys are function keys and Ctrl+Alt+Q (Doc). No single character key shortcut exists. |
 | 2.2.1 Timing Adjustable | Not Evaluated | No timed interaction was audited. |
 | 2.2.2 Pause, Stop, Hide | Partially Supports | Eye tremor, flickering specks and visual aura animate as the simulated symptom. Each effect can be switched off. No reduced-motion setting exists (Doc). |
-| 2.3.1 Three Flashes or Below Threshold | Not Evaluated | Flicker effects exist (Doc). Flash rates and areas were not measured. |
+| 2.3.1 Three Flashes or Below Threshold | Partially Supports | The visual aura renews fine noise 17.8 times per second. Its grain (0.025 degrees) and balance meet the exemption for fine, balanced patterns (`tools/measure_flicker.py`). A flickering speck fades in and out over seconds and is smaller than the flash area. Eye tremor moves the whole picture, and its effect on flashing was not measured. All effects are off at the start unless a profile is loaded. |
 | 2.4.1 Bypass Blocks | Not Evaluated | |
 | 2.4.2 Page Titled | Not Evaluated | |
 | 2.4.3 Focus Order | Partially Supports | Order follows screen position (A11y `RebuildOrder`). It was not checked against the meaning of each panel. |
@@ -112,7 +112,7 @@ Doc states that the main toolbar and effect list do not resize with the text-siz
 | 4.2.6 Usage without vocal capability | Not Evaluated | |
 | 4.2.7 Usage with limited manipulation or strength | Partially Supports | Keyboard operation exists (A11y). Focus must first be given by a click. No testing with alternative input devices. |
 | 4.2.8 Usage with limited reach | Not Evaluated | |
-| 4.2.9 Minimize photosensitive seizure triggers | Not Evaluated | Flicker effects exist (Doc). Flash rates were not measured. |
+| 4.2.9 Minimize photosensitive seizure triggers | Partially Supports | See 2.3.1. The first-run pages and the symptom reference warn about the visual aura. |
 | 4.2.10 Usage with limited cognition, language or learning | Not Evaluated | |
 | 4.2.11 Privacy | Supports | Text size and contrast settings are stored locally as player preferences (Skin `ScalePref`, `ContrastPref`). The application does not transmit them ([PRIVACY.md](PRIVACY.md)). |
 

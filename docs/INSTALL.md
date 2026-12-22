@@ -1,104 +1,73 @@
 # Installing VIP-Sim
 
-VIP-Sim overlays simulated vision-impairment symptoms on top of whatever is on
-your screen. That means it needs two privileges most applications never ask for:
-**screen capture** and, if you want gaze-contingent symptoms, **camera access**.
-Most installation problems are one of those two permissions, so they are covered
-first for each platform.
+VIP-Sim draws simulated vision-impairment symptoms over the applications on your screen. It needs permission to capture the screen. It needs the camera only if you switch on webcam eye tracking. Each archive also contains a `READ-ME-FIRST.md` with the steps for its platform.
 
----
+All downloads are on the [Releases page](https://github.com/M-Colley/VIP-Sim2/releases). `SHA256SUMS.txt` lists their checksums.
 
-## Windows 10 (2004+) / Windows 11
+| File | Platform |
+|---|---|
+| `VIP-Sim-Windows-x64.zip` | Windows 10 (version 2004 or later) and Windows 11, 64-bit |
+| `VIP-Sim-Windows-x64.msi` | The same application as an installer for managed deployment |
+| `VIP-Sim-macOS-universal.zip` | macOS 12.3 or later, Apple silicon and Intel |
+| `VIP-Sim-Linux-x64.tar.gz` | Linux with a Wayland compositor that supports layer-shell (not GNOME) |
 
-1. Download `VIP-Sim-Windows.zip` from the [Releases page](https://github.com/M-Colley/VIP-Sim2/releases).
-2. Unblock the archive **before** extracting — right-click → Properties → tick
-   **Unblock** → OK. Windows marks downloaded archives as coming from the
-   internet, and that flag is inherited by every extracted file, which makes the
-   native capture plugin fail to load with no visible error.
-3. Extract anywhere and run `VIP-Sim.exe`.
+## Windows
 
-**Camera:** Settings → Privacy & security → Camera → allow desktop apps.
+1. Download `VIP-Sim-Windows-x64.zip`.
+2. Right-click the archive, choose Properties, tick **Unblock** and press OK. Windows marks downloaded archives, and every extracted file inherits the mark.
+3. Extract the archive and run `VIP-Sim.exe` from the extracted folder. The file needs the `VIP-Sim_Data` folder beside it.
 
-**No SmartScreen bypass needed** if you use a release build; if SmartScreen does
-appear, "More info" → "Run anyway".
+VIP-Sim is not code-signed yet. If SmartScreen appears, choose **More info** and then **Run anyway**.
 
-### If the overlay is black or empty
-The capture backend is Windows.Graphics.Capture, which requires Windows 10
-version 2004 or later. Check with `winver`. On older builds the app falls back to
-PrintWindow/BitBlt, which cannot capture GPU-composited windows (most browsers,
-Figma desktop) — update Windows.
+The camera permission is under Settings, Privacy & security, Camera, "Let desktop apps access your camera".
 
----
+### Installer
 
-## macOS 12.3 or later (Intel and Apple Silicon)
+`VIP-Sim-Windows-x64.msi` installs VIP-Sim for all users in `C:\Program Files\VIP-Sim` and adds a Start menu entry. It replaces an earlier version that was installed the same way. It needs administrator rights.
 
-macOS is the platform where the permission step is mandatory and non-obvious.
-
-1. Download `VIP-Sim-macOS.zip` and drag `VIP-Sim.app` to `/Applications`.
-2. The build is not notarised, so Gatekeeper will refuse it on first launch.
-   Right-click the app → **Open** → **Open**. Do this once. (Do not use
-   `xattr -dr com.apple.quarantine` unless you understand what it disables.)
-3. **Grant Screen Recording.** System Settings → Privacy & Security →
-   **Screen & System Audio Recording** → enable **VIP-Sim**.
-4. **Quit and reopen VIP-Sim.** macOS only applies a newly granted screen
-   recording permission to a fresh process. Without the restart the app keeps
-   receiving black frames.
-5. **Grant Camera** if you want gaze tracking: System Settings → Privacy &
-   Security → Camera → enable VIP-Sim.
-
-### If the overlay stays black after granting permission
-That is almost always the missing restart in step 4. If it persists, remove
-VIP-Sim from the Screen Recording list with the `−` button, re-add it, and
-restart the app — macOS caches a stale permission record per code-signing
-identity, and unsigned rebuilds can collide with it.
-
-**Minimum version:** macOS 12.3. The capture backend is ScreenCaptureKit, which
-does not exist before 12.3.
-
----
-
-## Linux (experimental)
-
-Linux is a best-effort target: it builds and the simulation shaders run, but the
-transparent click-through overlay behaves differently between compositors and is
-not something we can promise.
-
-- **X11** — works closest to the Windows/macOS behaviour.
-- **Wayland** — capture goes through `xdg-desktop-portal` and shows a system
-  picker dialog every session; click-through overlays depend on compositor
-  support and may not work at all on GNOME.
-
-Requirements: `xdg-desktop-portal` plus a backend
-(`xdg-desktop-portal-gnome`, `-kde`, or `-wlr`), and PipeWire.
-
-```bash
-tar -xzf VIP-Sim-Linux.tar.gz
-cd VIP-Sim-Linux
-chmod +x VIP-Sim
-./VIP-Sim
+```powershell
+msiexec /i VIP-Sim-Windows-x64.msi /qn
 ```
 
-If you need a guaranteed cross-platform experience on Linux, prefer the native
-(non-Unity) VIP-Sim build rather than the Unity one.
+[ORGANISATIONS.md](ORGANISATIONS.md) describes managed deployment and the policy file.
 
----
+### The overlay is black or empty
 
-## Verifying the install
+VIP-Sim captures windows with Windows.Graphics.Capture, which requires Windows 10 version 2004. Run `winver` to see your version. Older versions fall back to PrintWindow and BitBlt, which cannot capture windows drawn by the graphics card, such as most browsers and the Figma desktop application.
 
-1. Launch VIP-Sim. You should see a control panel and a transparent overlay.
-2. Pick a window to capture from the window list.
-3. Enable **Contrast Sensitivity** and drag the severity slider — the captured
-   content should change immediately. This exercises capture and the shader chain
-   without needing the camera.
-4. For gaze: set the gaze source to **UnitEye**, then run a calibration.
+## macOS
 
-> **Calibration note.** UnitEye 1.1 changed its feature vectors (EyeMU went from
-> 19 to 36 features). Calibration files saved with an older VIP-Sim are not
-> compatible and will silently fall back to raw, uncalibrated gaze. **Recalibrate
-> after upgrading.**
+1. Download `VIP-Sim-macOS-universal.zip` and extract it.
+2. Follow `READ-ME-FIRST.md` in the extracted folder. VIP-Sim is not notarised yet, so macOS blocks the first start. The included `setup.sh` removes the block.
+3. Open System Settings, Privacy & Security, **Screen & System Audio Recording**, and enable VIP-Sim.
+4. Quit VIP-Sim and open it again. macOS applies a new screen recording permission only after a restart of the application.
+5. Enable VIP-Sim under Privacy & Security, Camera, if you want webcam eye tracking.
 
----
+### The overlay stays black
+
+Restart VIP-Sim after granting the permission (step 4). If the overlay is still black, remove VIP-Sim from the Screen Recording list with the minus button, add it again and restart it.
+
+## Linux
+
+```bash
+tar xzf VIP-Sim-Linux-x64.tar.gz
+cd VIP-Sim
+./VIP-Sim.sh
+```
+
+Run `VIP-Sim.sh`. It starts the overlay program and the simulator in the right order. VIP-Sim needs a Wayland compositor that implements `zwlr_layer_shell_v1`, such as Sway, KWin, Hyprland, labwc or niri. GNOME does not implement it. Screen capture needs `xdg-desktop-portal` with the backend for your compositor. [LINUX_README.md](LINUX_README.md) lists the known limits.
+
+## Checking the installation
+
+1. Start VIP-Sim. A panel appears at the edge of the screen.
+2. Choose a window from the list.
+3. Switch on **Contrast Sensitivity** and move a slider. The content of the window changes at once.
+4. For eye tracking, press the eye icon in the toolbar and run the calibration with **F9**.
+
+**Ctrl+Alt+Q** quits VIP-Sim at any time.
+
+Recalibrate eye tracking after upgrading from VIP-Sim 1.x. Calibration files from 1.x do not fit the current eye tracker, which then uses uncalibrated gaze.
 
 ## Building from source
 
-See [DEVELOPMENT.md](DEVELOPMENT.md).
+The projects need Unity 6000.7.0f1. The [README](../README.md) shows the build commands.

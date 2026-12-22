@@ -183,11 +183,15 @@ public class VipSimDiagnostics : MonoBehaviour
     private IEnumerator DumpButtonRectsOnce()
     {
         yield return new WaitForSeconds(3f);
+
+        LogGeometry();
+        if (!DeveloperMode) yield break;
+
         var sb = new StringBuilder("[VipSimDiagnostics] button rects (Unity px, origin bottom-left, " +
                                    $"screen {Screen.width}x{Screen.height}):\n");
         var corners = new Vector3[4];
         foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+                     FindObjectsInactive.Include))
         {
             var rt = b.transform as RectTransform;
             if (rt == null) continue;
@@ -258,6 +262,18 @@ public class VipSimDiagnostics : MonoBehaviour
         if (logIntervalSeconds > 0f && Time.unscaledTime >= _nextLog)
         {
             _nextLog = Time.unscaledTime + logIntervalSeconds;
+
+            // A release build logs where the capture is and which effects run, each when it
+            // changes. The full report has the pointer position and whether someone sits at
+            // the screen, and the alpha probe reads back every pixel of the frame: both are
+            // for -vipsim-dev.
+            if (!DeveloperMode)
+            {
+                LogCapturePlacement();
+                LogEffectRows();
+                return;
+            }
+
             Debug.Log("[VipSimDiagnostics] " + BuildReport().Replace('\n', ' '));
 
             // Capture placement goes in the periodic report, not only behind the hotkey.
@@ -268,6 +284,7 @@ public class VipSimDiagnostics : MonoBehaviour
             // when a window is genuinely being captured.
             LogCapturePlacement();
             LogCameras();
+            LogEffectRows();
 
             // Alpha in the periodic report as well as on F8. Alpha decides whether the
             // overlay is visible at all, and the hotkey only fires when the overlay holds
@@ -305,6 +322,103 @@ public class VipSimDiagnostics : MonoBehaviour
     }
 
     /// <summary>
+    /// What the effect list SAYS is switched on, as distinct from what is running.
+    ///
+    /// Those are two different records and they have disagreed. A row's Enable button keeps
+    /// its own flag, the effect keeps its own flag, and nothing reconciles them -- so a
+    /// profile load could switch eight effects on and leave the list showing something
+    /// else, and the only way to tell was to photograph the screen and count. Worse, the
+    /// list's sprite is not merely decorative: the master switch reads it to decide which
+    /// effects to turn off, so a list that lies makes the master switch wrong too.
+    ///
+    /// Printed next to the ALPHA line, which reports the other half. If the two lists
+    /// differ, that difference is the bug.
+    /// </summary>
+    private void LogEffectRows()
+    {
+        // Found including inactive objects on purpose. GameObject.Find skips inactive ones,
+        // so when the list was hidden this reported nothing at all -- and "the list is
+        // hidden" is the single most useful thing this line can say, because that is the
+        // fault that gets reported as "Enable is on and no symptoms are shown".
+        if (_effectMenu == null)
+        {
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (t.name != "VerticalMenu") continue;
+                _effectMenu = t;
+                break;
+            }
+        }
+        Transform menu = _effectMenu;
+        if (menu == null) return;
+
+        bool listVisible = menu.gameObject.activeInHierarchy;
+
+        var on = new System.Collections.Generic.List<string>();
+        int total = 0;
+        foreach (Transform row in menu)
+        {
+            var enableButton = row.Find("Enable");
+            if (enableButton == null) continue;
+            var appearance = enableButton.GetComponent<ChangeButtonAppearance>();
+            if (appearance == null) continue;
+
+            total++;
+            // isSprite1Active is inverted: sprite1 is the OFF background.
+            if (!appearance.isSprite1Active) on.Add(row.name);
+        }
+
+        on.Sort();
+        var running = EnabledEffects();
+        LogOnChange(ref _lastRows,
+                    $"[VipSimDiagnostics] ROWS list={(listVisible ? "shown" : "HIDDEN")} " +
+                    $"paramsPanel={(HideImpairmentSelection.SettingsOpen ? "open" : "closed")} " +
+                    $"{total} listed, {on.Count} shown on: " +
+                    $"{(on.Count == 0 ? "-" : string.Join(",", on))} | " +
+                    $"enabled({running.Count}): {(running.Count == 0 ? "-" : string.Join(",", running))}");
+    }
+
+    private Transform _effectMenu;
+    private string _lastRows, _lastCapture;
+
+    /// <summary>Every time in developer mode, otherwise only when the line says something new.</summary>
+    private static void LogOnChange(ref string last, string line)
+    {
+        if (!DeveloperMode && line == last) return;
+        last = line;
+        Debug.Log(line);
+    }
+
+    /// <summary>
+    /// The overlay's position in both of the coordinate spaces that describe it.
+    ///
+    /// These two disagree, and the disagreement is invisible on one monitor. Windows
+    /// reports every window -- ours and the captured one -- in global desktop coordinates
+    /// with the primary display at the origin, so a monitor arranged above the primary has
+    /// negative y. Unity's Screen.mainWindowPosition is relative to the display the window
+    /// is on, which for a full-screen overlay is (0,0) on every monitor. Placing a captured
+    /// window with the second when the window arrived in the first is an error of exactly
+    /// the offset between the monitors.
+    ///
+    /// Printed once at startup because reading it off a user's log is the only way to tell
+    /// a two-monitor placement fault from a broken capture, and the last time it happened
+    /// the log contained both numbers and no way to know they were measured differently.
+    /// </summary>
+    private void LogGeometry()
+    {
+        string overlay = "unavailable";
+#if UNITY_STANDALONE_WIN
+        if (OverlayScreen.TryGetRect(out RectInt ov))
+            overlay = $"({ov.xMin},{ov.yMin},{ov.width}x{ov.height})";
+#endif
+        var here = Screen.mainWindowDisplayInfo;
+        Debug.Log($"[VipSimDiagnostics] GEOMETRY overlay(global)={overlay} " +
+                  $"mainWindowPosition={Screen.mainWindowPosition} " +
+                  $"display='{here.name}' {here.width}x{here.height} workArea={here.workArea} " +
+                  $"screen={Screen.width}x{Screen.height} of {DisplaySwitcher.DisplayCount} display(s)");
+    }
+
+    /// <summary>
     /// Report every number the 1:1 capture placement depends on.
     ///
     /// The capture is drawn at the right SIZE but in the wrong PLACE, which narrows the
@@ -316,10 +430,52 @@ public class VipSimDiagnostics : MonoBehaviour
     /// </summary>
     private void LogCapturePlacement()
     {
-        // Windows only. The capture placement numbers come from uWindowCapture, which does
-        // not exist in this project -- macOS uses a different capture backend entirely --
-        // so there is nothing here to report. Kept as a no-op rather than removed so the
-        // two copies of this file stay structurally comparable.
+#if !UNITY_STANDALONE_OSX   // uWindowCapture; the macOS project has another capture backend
+        foreach (var t in FindObjectsByType<uWindowCapture.UwcWindowTexture>(FindObjectsInactive.Include))
+        {
+            var w = t.window;
+            if (w == null) continue;
+
+            float upp = t.scalePer1000Pixel / 1000f;
+
+            // The overlay's own rectangle, in the same global desktop coordinates the
+            // capture plugin reports windows in. Without it this line was unreadable on a
+            // multi-monitor machine: it printed a window at y=-1456 next to a screen of
+            // 2560x1440 and there was no way to tell, from the log alone, that the two
+            // numbers were measured from different origins. That cost a whole round trip.
+            string origin = "overlay=unknown";
+            float lx = w.x, ly = w.y;
+            float onScreen = -1f;
+#if UNITY_STANDALONE_WIN
+            if (OverlayScreen.TryGetRect(out RectInt ov))
+            {
+                origin = $"overlay=({ov.xMin},{ov.yMin},{ov.width}x{ov.height})";
+                lx -= ov.xMin;
+                ly -= ov.yMin;
+                onScreen = OverlayScreen.FractionOnScreen(ov, w.x, w.y, w.width, w.height);
+            }
+#endif
+
+            float dx = (lx + w.width * 0.5f) - Screen.width * 0.5f;
+            float dy = Screen.height * 0.5f - (ly + w.height * 0.5f);
+
+            // The capture method belongs on this line more than any of the geometry does.
+            // PrintWindow and BitBlt read what an application draws through GDI, so a
+            // GPU-rendered window -- a browser, anything on Electron, recent Explorer --
+            // captures as black while every other number here stays perfectly correct. A
+            // report of "the effects do nothing" and a report of "the window came out
+            // black" are then the same log, and there was no way to tell them apart.
+            // The window's number, not its title: titles name customers and documents, and
+            // users send this log in.
+            LogOnChange(ref _lastCapture,
+                      $"[VipSimDiagnostics] CAPTURE window {w.id} rect=({w.x},{w.y},{w.width}x{w.height}) " +
+                      $"{origin} local=({lx:F0},{ly:F0}) onScreen={onScreen:P0} " +
+                      $"screen={Screen.width}x{Screen.height} unitsPerPixel={upp:F5} " +
+                      $"deltaPx=({dx:F0},{dy:F0}) planeWorld={t.transform.position} " +
+                      $"planeScale={t.transform.lossyScale} camOrtho={Camera.main?.orthographicSize:F3} " +
+                      $"mode={t.captureMode}");
+        }
+#endif
     }
 
     /// <summary>
@@ -399,7 +555,7 @@ public class VipSimDiagnostics : MonoBehaviour
         _alphaProbeRunning = true;
         yield return new WaitForEndOfFrame();
 
-        // This runs every logIntervalSeconds in shipping builds, so it reuses one texture and
+        // This runs every logIntervalSeconds in developer mode, so it reuses one texture and
         // reads its pixels in place. It used to allocate a full-screen Texture2D, re-upload it
         // with Apply() although only the CPU copy is read, and copy it out again into a fresh
         // Color32[] -- 33 MB of garbage at 4K every five seconds. ReadPixels itself stays:
@@ -423,17 +579,54 @@ public class VipSimDiagnostics : MonoBehaviour
         }
 
         double n = px.Length;
-        var effects = FindObjectsByType<VisSim.LinkableBaseEffect>(FindObjectsInactive.Exclude);
-        var on = new System.Collections.Generic.List<string>();
-        foreach (var e in effects)
-            if (e.enabled) on.Add(e.GetType().Name + (e.gameObject.tag == "LeftEye" ? "(L)" : "(R)"));
-        on.Sort();
-
+        var on = EnabledEffects();
         Debug.Log($"[VipSimDiagnostics] ALPHA {w}x{h} mean={alphaSum / n / 255.0:F3} " +
                   $"transparent={transparent / n:P1} partial={partial / n:P1} opaque={opaque / n:P1} " +
                   $"| enabled({on.Count}): {(on.Count == 0 ? "-" : string.Join(",", on))}");
 
         _alphaProbeRunning = false;
+    }
+
+    private static System.Collections.Generic.List<string> EnabledEffects()
+    {
+        // Every effect the application manages, not just the ones that happen to share a
+        // base class.
+        //
+        // This counted LinkableBaseEffect alone, and four of the eighteen effects --
+        // VortexEffect, FovealDarkness, FlickeringStars, PixelationEffect -- are plain
+        // MonoBehaviours that never inherited from it. They were invisible here however
+        // hard they were running, so a profile that switched on fifteen symptoms reported
+        // six, and this line was read twice as evidence of a bug that did not exist. A
+        // diagnostic that undercounts is worse than none: it is believed.
+        //
+        // The set of effects is taken from SettingsManager's own wiring, which is the same
+        // place the profile binder gets it, so the two can no longer disagree.
+        var on = new System.Collections.Generic.List<string>();
+        var seen = new System.Collections.Generic.HashSet<string>();
+
+        foreach (var e in FindObjectsByType<VisSim.LinkableBaseEffect>(FindObjectsInactive.Exclude))
+            if (e.enabled && seen.Add(e.GetType().Name))
+                on.Add(e.GetType().Name + (e.gameObject.tag == "LeftEye" ? "(L)" : "(R)"));
+
+        var manager = FindAnyObjectByType<SettingsManager>(FindObjectsInactive.Include);
+        if (manager != null)
+        {
+            foreach (var field in manager.GetType().GetFields(
+                         System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                // Skip the interface: SettingsManager also holds the Load and Save buttons,
+                // and a Button is a Behaviour too.
+                if (typeof(UnityEngine.EventSystems.UIBehaviour).IsAssignableFrom(field.FieldType)) continue;
+                if (!typeof(Behaviour).IsAssignableFrom(field.FieldType)) continue;
+
+                var effect = field.GetValue(manager) as Behaviour;
+                if (effect == null || !effect.enabled || !effect.gameObject.activeInHierarchy) continue;
+                if (seen.Add(effect.GetType().Name))
+                    on.Add(effect.GetType().Name + (effect.gameObject.tag == "LeftEye" ? "(L)" : "(R)"));
+            }
+        }
+        on.Sort();
+        return on;
     }
 
     /// <summary>

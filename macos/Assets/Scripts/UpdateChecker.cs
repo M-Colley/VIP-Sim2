@@ -47,7 +47,7 @@ public class UpdateChecker : MonoBehaviour
         {
             PlayerPrefs.SetInt(PrefKey, value ? 1 : 0);
             PlayerPrefs.Save();
-            if (value && _instance != null) _instance.Begin();
+            if (Enabled && _instance != null) _instance.Begin();
             else if (!value) Status = "Update check is off.";
         }
     }
@@ -73,6 +73,7 @@ public class UpdateChecker : MonoBehaviour
 
     private void Begin()
     {
+        StopAllCoroutines();
         Status = "Checking for updates...";
         StartCoroutine(Check());
     }
@@ -82,6 +83,7 @@ public class UpdateChecker : MonoBehaviour
         // Deferred: startup is already contended -- window acquisition, capture, the
         // camera -- and nothing here is urgent.
         yield return new WaitForSeconds(5f);
+        if (!Enabled) yield break; // switched off in the meantime
 
         using (var req = UnityWebRequest.Get(ApiUrl))
         {

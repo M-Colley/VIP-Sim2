@@ -37,6 +37,9 @@ public static class VipSimPolicy
     public static bool TelemetryAllowed => Current.TelemetryAllowed != false;
     public static bool WebcamAllowed => Current.WebcamAllowed != false;
 
+    /// <summary>A policy file exists and could not be read, so everything it could forbid is off.</summary>
+    public static bool Unreadable => Current.Unreadable;
+
     /// <summary>The machine-wide policy location for this platform.</summary>
     public static string DefaultPath()
     {
@@ -54,11 +57,36 @@ public static class VipSimPolicy
         }
     }
 
+    /// <summary>
+    /// File.Exists also says no when the folder may not be read. That is a policy nobody can
+    /// check, which closes everything, and no permission to bring another one.
+    /// </summary>
+    private static bool IsAbsent(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static void Load()
     {
         _current = new PolicyDocument();
-        string path = Arg("--policy") ?? DefaultPath();
-        if (!File.Exists(path))
+        // The machine's policy wins over the command line, or any user could replace it.
+        string path = DefaultPath();
+        if (IsAbsent(path)) path = Arg("--policy") ?? path;
+        else if (Arg("--policy") != null)
+            Debug.LogWarning($"[VipSimPolicy] --policy ignored: {path} applies on this machine.");
+        if (IsAbsent(path))
         {
             if (Arg("--policy") != null)
                 Debug.LogWarning($"[VipSimPolicy] --policy {path}: file not found; no policy applies.");
@@ -73,8 +101,8 @@ public static class VipSimPolicy
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
-            Debug.LogWarning($"[VipSimPolicy] could not read {path}: {e.Message}; no policy applies.");
-            return;
+            _current = PolicyDocument.Closed("could not read it: " + e.Message);
+            SourcePath = path;
         }
 
         foreach (var w in _current.Warnings) Debug.LogWarning($"[VipSimPolicy] {path}: {w}");

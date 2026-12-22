@@ -78,6 +78,9 @@ namespace VisSim
                 if (Application.isPlaying) Destroy(_mask); else DestroyImmediate(_mask);
             }
             Texture2D tex = new Texture2D(width_px, height_px, TextureFormat.RGB24, false); // Create a new texture RGB24 (24 bit without alpha) and no mipmaps
+            // Clamped: the aspect factor in the shader reads past the mask's edge when the gaze
+            // is near a side of the screen, and a repeating mask drew a second aura there.
+            tex.wrapMode = TextureWrapMode.Clamp;
             _mask = tex;
             tex.SetPixels(px);
             tex.Apply(false); // actually apply all SetPixels, don't recalculate mip levels

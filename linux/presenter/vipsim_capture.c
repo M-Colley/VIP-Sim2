@@ -50,7 +50,9 @@ enum vipsim_state {
 };
 
 static struct {
-    enum vipsim_state state;
+    // Atomic: vipsim_capture_start may run on any thread, and it waits there for the user.
+    _Atomic enum vipsim_state state;
+    _Atomic bool      replacing;       // the user picks another source while this one runs
     char              message[256];
 
     GDBusConnection *bus;
@@ -67,6 +69,7 @@ static struct {
 
     uint32_t         source_types;     // what the portal says this desktop can share
     bool             opaque_format;    // negotiated format has padding where alpha would be
+    bool             red_first;        // negotiated format is RGBA/RGBx, not BGRA/BGRx
 
     pthread_mutex_t  lock;
     uint8_t         *frame;            // BGRA, width*height*4
@@ -76,7 +79,9 @@ static struct {
 
 static void set_state(enum vipsim_state s, const char *fmt, ...)
 {
-    C.state = s;
+    // While another source is being picked the running one stays the state of things, so
+    // cancelling the picker changes nothing for the caller.
+    if (!C.replacing) C.state = s;
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(C.message, sizeof C.message, fmt, ap);
@@ -134,6 +139,8 @@ static void on_stream_param_changed(void *data, uint32_t id, const struct spa_po
     // perfectly good capture.
     C.opaque_format = (info.info.raw.format == SPA_VIDEO_FORMAT_BGRx ||
                        info.info.raw.format == SPA_VIDEO_FORMAT_RGBx);
+    C.red_first = (info.info.raw.format == SPA_VIDEO_FORMAT_RGBA ||
+                   info.info.raw.format == SPA_VIDEO_FORMAT_RGBx);
 
     set_state(VIPSIM_STREAMING, "streaming %ux%u, format %s", C.width, C.height,
               spa_debug_type_find_short_name(spa_type_video_format, info.info.raw.format));
@@ -244,8 +251,10 @@ static void on_stream_state_changed(void *data, enum pw_stream_state old,
     fprintf(stderr, "[vipsim_capture] stream %s -> %s%s%s\n",
             pw_stream_state_as_string(old), pw_stream_state_as_string(state),
             error ? ": " : "", error ? error : "");
-    if (state == PW_STREAM_STATE_ERROR)
+    if (state == PW_STREAM_STATE_ERROR) {
+        C.replacing = false;   // there is nothing left to fall back to
         set_state(VIPSIM_FAILED, "PipeWire stream error: %s", error ? error : "unknown");
+    }
 }
 
 static const struct pw_stream_events stream_events = {
@@ -298,16 +307,20 @@ static bool start_pipewire(int fd, uint32_t node_id)
                         rmin = SPA_FRACTION(0, 1),
                         rmax = SPA_FRACTION(240, 1);
 
-    // BGRA matches what the presenter and Unity both want, so ask for it first.
+    // BGRA matches what the presenter and Unity both want, so ask for it first. The first
+    // entry is only the default and PipeWire's filter skips it, so it stands here twice: with
+    // it once, BGRA was never on offer.
     const struct spa_pod *params[1];
     params[0] = spa_pod_builder_add_object(&b,
         SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
         SPA_FORMAT_mediaType,       SPA_POD_Id(SPA_MEDIA_TYPE_video),
         SPA_FORMAT_mediaSubtype,    SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-        SPA_FORMAT_VIDEO_format,    SPA_POD_CHOICE_ENUM_Id(3,
+        SPA_FORMAT_VIDEO_format,    SPA_POD_CHOICE_ENUM_Id(5,
                                         SPA_VIDEO_FORMAT_BGRA,
+                                        SPA_VIDEO_FORMAT_BGRA,
+                                        SPA_VIDEO_FORMAT_BGRx,
                                         SPA_VIDEO_FORMAT_RGBA,
-                                        SPA_VIDEO_FORMAT_BGRx),
+                                        SPA_VIDEO_FORMAT_RGBx),
         SPA_FORMAT_VIDEO_size,      SPA_POD_CHOICE_RANGE_Rectangle(&def, &min, &max),
         SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&rdef, &rmin, &rmax));
 
@@ -476,10 +489,37 @@ EXPORT int vipsim_capture_init(void)
     return 0;
 }
 
-EXPORT int vipsim_capture_start(void)
+static void close_session(char *handle)
 {
-    if (!C.bus) return -1;
+    if (!handle) return;
+    g_dbus_connection_call(C.bus, "org.freedesktop.portal.Desktop", handle,
+                           "org.freedesktop.portal.Session", "Close",
+                           NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
+    g_free(handle);
+}
 
+/// End the PipeWire stream and forget its last frame.
+static void stop_stream(void)
+{
+    if (C.pw_loop) {
+        pw_thread_loop_stop(C.pw_loop);
+        if (C.pw_stream) { pw_stream_destroy(C.pw_stream); C.pw_stream = NULL; }
+        if (C.pw_core) { pw_core_disconnect(C.pw_core); C.pw_core = NULL; }
+        if (C.pw_context) { pw_context_destroy(C.pw_context); C.pw_context = NULL; }
+        pw_thread_loop_destroy(C.pw_loop);
+        C.pw_loop = NULL;
+    }
+    pthread_mutex_lock(&C.lock);
+    free(C.frame); C.frame = NULL;
+    // seq keeps counting. Restarted at zero, the first frame of the next source could carry
+    // the number the caller already has, and a source that never changes sends only one.
+    C.width = C.height = 0;
+    pthread_mutex_unlock(&C.lock);
+}
+
+/// Ask the user for a source. Fills in the stream's node and a PipeWire connection for it.
+static int ask_portal(uint32_t *out_node, int *out_fd)
+{
     // 1. CreateSession
     g_autofree char *st = next_token("vipsim");
     g_autofree char *ss = next_token("vipsimsession");
@@ -536,6 +576,7 @@ EXPORT int vipsim_capture_start(void)
     g_variant_unref(res); g_variant_unref(resp);
 
     if (!node_id) { set_state(VIPSIM_FAILED, "the portal returned no stream"); return -5; }
+    *out_node = node_id;
 
     // 4. A file descriptor for the PipeWire connection.
     GUnixFDList *fds = NULL;
@@ -553,11 +594,42 @@ EXPORT int vipsim_capture_start(void)
     }
     gint32 idx = 0;
     g_variant_get(r, "(h)", &idx);
-    int fd = g_unix_fd_list_get(fds, idx, NULL);
+    *out_fd = g_unix_fd_list_get(fds, idx, NULL);
     g_variant_unref(r);
     g_object_unref(fds);
+    return 0;
+}
 
-    return start_pipewire(fd, node_id) ? 0 : -7;
+/// Ask for a source and stream it. Blocks until the user has answered the portal's picker,
+/// so call it off the thread that draws the overlay: the picker is another window, and an
+/// overlay that is not running cannot let clicks through to it.
+///
+/// A source that is already running goes on until the user has picked the next one.
+EXPORT int vipsim_capture_start(void)
+{
+    if (!C.bus) return -1;
+
+    char *running = C.session_handle;
+    C.session_handle = NULL;
+    C.replacing = running && C.state == VIPSIM_STREAMING;
+
+    uint32_t node_id = 0;
+    int fd = -1;
+    int rc = ask_portal(&node_id, &fd);
+    if (rc != 0) {
+        close_session(C.session_handle);
+        C.session_handle = running;
+        C.replacing = false;
+        return rc;
+    }
+
+    stop_stream();
+    close_session(running);
+    // Still "streaming" while the new stream negotiates: there is no frame until it has.
+    bool ok = start_pipewire(fd, node_id);
+    C.replacing = false;
+    if (!ok) C.state = VIPSIM_FAILED;
+    return ok ? 0 : -7;
 }
 
 EXPORT int vipsim_capture_state(void) { return (int)C.state; }
@@ -596,6 +668,17 @@ EXPORT unsigned vipsim_capture_copy_frame(void *dst, int dst_stride, int w, int 
             memcpy((char *)dst + (size_t)y * (size_t)dst_stride,
                    C.frame + (size_t)y * row, row);
 
+        // The caller's texture is BGRA, so a source that delivers red first showed red and
+        // blue exchanged.
+        if (C.red_first) {
+            for (uint32_t y = 0; y < C.height; y++) {
+                unsigned char *d = (unsigned char *)dst + (size_t)y * (size_t)dst_stride;
+                for (uint32_t x = 0; x < C.width; x++, d += 4) {
+                    unsigned char red = d[0]; d[0] = d[2]; d[2] = red;
+                }
+            }
+        }
+
         // A captured screen is opaque. Say so in the bytes.
         //
         // The negotiated format may be BGRx, whose fourth byte is undefined padding rather
@@ -618,24 +701,8 @@ EXPORT unsigned vipsim_capture_copy_frame(void *dst, int dst_stride, int w, int 
 
 EXPORT void vipsim_capture_stop(void)
 {
-    if (C.pw_loop) {
-        pw_thread_loop_stop(C.pw_loop);
-        if (C.pw_stream) { pw_stream_destroy(C.pw_stream); C.pw_stream = NULL; }
-        if (C.pw_core) { pw_core_disconnect(C.pw_core); C.pw_core = NULL; }
-        if (C.pw_context) { pw_context_destroy(C.pw_context); C.pw_context = NULL; }
-        pw_thread_loop_destroy(C.pw_loop);
-        C.pw_loop = NULL;
-    }
-    pthread_mutex_lock(&C.lock);
-    free(C.frame); C.frame = NULL;
-    C.width = C.height = C.seq = 0;
-    pthread_mutex_unlock(&C.lock);
-
-    if (C.session_handle) {
-        g_dbus_connection_call(C.bus, "org.freedesktop.portal.Desktop", C.session_handle,
-                               "org.freedesktop.portal.Session", "Close",
-                               NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
-        g_free(C.session_handle); C.session_handle = NULL;
-    }
+    stop_stream();
+    close_session(C.session_handle);
+    C.session_handle = NULL;
     set_state(VIPSIM_IDLE, "stopped");
 }

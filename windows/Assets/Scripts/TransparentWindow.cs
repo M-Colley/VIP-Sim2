@@ -209,11 +209,13 @@ public class TransparentWindow : MonoBehaviour {
     public void enableFeedbackState()
     {
         feedbackState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableFeedbackState()
     {
         feedbackState = false;
+        SyncOverlayInputRegion();
     }
 
     // Set while UnitEye's gaze calibration is running. Calibration is driven
@@ -227,11 +229,13 @@ public class TransparentWindow : MonoBehaviour {
     public void enableCalibrationState()
     {
         calibrationState = true;
+        SyncOverlayInputRegion();
     }
 
     public void disableCalibrationState()
     {
         calibrationState = false;
+        SyncOverlayInputRegion();
     }
 
     // Same problem again, for the symptom reference panel. It is IMGUI, so the uGUI
@@ -271,9 +275,12 @@ public class TransparentWindow : MonoBehaviour {
     }
 
     /// <summary>
-    /// Tell the Wayland overlay whether anything modal is open.
+    /// Tell the overlay whether anything modal is open.
     ///
-    /// On Windows and macOS these flags are read by this component itself. On Linux the
+    /// On Windows this component reads the flags itself. On macOS it is disabled in the scene
+    /// and UniWindowController decides about click-through, from a flag of its own that only
+    /// the questionnaire set: clicks in the tutorial, the F1 panel and the calibration went to
+    /// the application underneath. On Linux the
     /// overlay is a separate process holding the layer surface, and the only way it knows
     /// which part of the screen should catch the mouse is the rectangle we publish to it.
     /// LinuxPresenter read a flag that nothing ever wrote, so the published region stayed
@@ -284,8 +291,15 @@ public class TransparentWindow : MonoBehaviour {
     /// </summary>
     private void SyncOverlayInputRegion()
     {
+        // The questionnaire is uGUI and needs its clicks; the other three are IMGUI.
+        InterfaceBlocker.Set(infoState || tutorialState || calibrationState);
+
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
-        LinuxPresenter.SymptomInfoOpenHint = infoState || tutorialState;
+        LinuxPresenter.SymptomInfoOpenHint = infoState || tutorialState || calibrationState || feedbackState;
+#elif UNITY_STANDALONE_OSX
+        if (Application.isPlaying)
+            Kirurobo.UniWindowController.current.IsFeedbackState =
+                infoState || tutorialState || calibrationState || feedbackState;
 #endif
     }
 
@@ -461,8 +475,10 @@ public class TransparentWindow : MonoBehaviour {
 
         if (nsWindow == IntPtr.Zero) { ReportAcquisitionFailure(); return false; }
 
+        ApplyMacTransparency();
+
         Debug.Log($"TransparentWindow: NSWindow 0x{nsWindow.ToInt64():X} acquired after {_acquireAttempts} " +
-                  "retries; clickthrough is active.");
+                  "retries; clickthrough is active and the window composites from framebuffer alpha.");
         return true;
 #elif UNITY_STANDALONE_LINUX
         // Linux overlay integration is not implemented yet, and saying so clearly beats
@@ -491,6 +507,52 @@ public class TransparentWindow : MonoBehaviour {
 
 #if UNITY_STANDALONE_LINUX
     private bool _linuxNoticeShown;
+#endif
+
+#if UNITY_STANDALONE_OSX
+    /// <summary>
+    /// Make the Cocoa window composite from the framebuffer's alpha.
+    ///
+    /// This is the macOS counterpart of DwmExtendFrameIntoClientArea, and it was simply
+    /// absent: the window was made click-through but never made transparent, so VIP-Sim
+    /// would have come up as an opaque rectangle covering the desktop no matter how
+    /// correct the effect shaders' alpha was. Every alpha fix in the effect chain is
+    /// wasted without this, because AppKit never lets the alpha reach the screen.
+    ///
+    /// An NSWindow is opaque by default and paints itself with its background colour.
+    /// setOpaque:NO stops AppKit assuming every pixel is covered, and a clear background
+    /// colour stops it painting one. The content view needs a backing layer for per-pixel
+    /// alpha to survive compositing. The drop shadow has to go as well: AppKit derives the
+    /// shadow from the window's opaque region, so a transparent window otherwise keeps a
+    /// rectangular shadow drawn around content that is no longer there.
+    /// </summary>
+    private void ApplyMacTransparency()
+    {
+        if (nsWindow == IntPtr.Zero) return;
+
+        try
+        {
+            objc_msgSend_bool(nsWindow, sel_registerName("setOpaque:"), false);
+
+            IntPtr clear = objc_msgSend(objc_getClass("NSColor"), sel_registerName("clearColor"));
+            if (clear != IntPtr.Zero)
+                objc_msgSend_ptr(nsWindow, sel_registerName("setBackgroundColor:"), clear);
+
+            IntPtr contentView = objc_msgSend(nsWindow, sel_registerName("contentView"));
+            if (contentView != IntPtr.Zero)
+                objc_msgSend_bool(contentView, sel_registerName("setWantsLayer:"), true);
+
+            objc_msgSend_bool(nsWindow, sel_registerName("setHasShadow:"), false);
+        }
+        catch (Exception e)
+        {
+            // Same reasoning as the acquisition path: a changed selector must not take
+            // the app down. An opaque overlay is bad but recoverable; a crash is not.
+            Debug.LogError($"TransparentWindow: could not make the window transparent " +
+                           $"({e.GetType().Name}: {e.Message}). The overlay will be opaque; " +
+                           "press Ctrl+Alt+Q to quit.");
+        }
+    }
 #endif
 
     /// <summary>

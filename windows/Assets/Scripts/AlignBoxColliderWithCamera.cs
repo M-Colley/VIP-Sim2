@@ -49,6 +49,12 @@ public class AlignBoxColliderWithCamera : MonoBehaviour
         return hr == 0 && bounds.right > bounds.left && bounds.bottom > bounds.top;
     }
 
+    /// <summary>The painted rectangle of a window in desktop pixels, or the reported one.</summary>
+    internal static RectInt VisibleRect(UwcWindow win) =>
+        TryGetVisibleBounds(win.handle, out RECT r)
+            ? new RectInt(r.left, r.top, r.right - r.left, r.bottom - r.top)
+            : new RectInt(win.x, win.y, win.width, win.height);
+
     void FindBoxCollider()
     {
         // Find the BoxCollider in the child objects
@@ -137,14 +143,8 @@ public class AlignBoxColliderWithCamera : MonoBehaviour
         // offset by exactly that much, which is the small residual misalignment that
         // remained after the placement itself was correct. DWMWA_EXTENDED_FRAME_BOUNDS
         // returns the bounds actually painted on screen.
-        float wx = win.x, wy = win.y, ww = win.width, wh = win.height;
-        if (TryGetVisibleBounds(win.handle, out RECT visible))
-        {
-            wx = visible.left;
-            wy = visible.top;
-            ww = visible.right - visible.left;
-            wh = visible.bottom - visible.top;
-        }
+        RectInt visible = VisibleRect(win);
+        float wx = visible.x, wy = visible.y, ww = visible.width, wh = visible.height;
 
         // Window coordinates arrive in GLOBAL desktop space, y-down from the primary
         // monitor's top-left, so a monitor arranged above the primary reports negative y.

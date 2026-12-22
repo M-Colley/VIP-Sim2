@@ -9185,6 +9185,7 @@ GameObject:
   - component: {fileID: 858823457}
   - component: {fileID: 858823455}
   - component: {fileID: 858823456}
+  - component: {fileID: 858823461}
   - component: {fileID: 858823472}
   - component: {fileID: 858823471}
   - component: {fileID: 858823470}
@@ -9195,7 +9196,6 @@ GameObject:
   - component: {fileID: 858823465}
   - component: {fileID: 858823464}
   - component: {fileID: 858823462}
-  - component: {fileID: 858823461}
   - component: {fileID: 858823460}
   - component: {fileID: 858823459}
   - component: {fileID: 858823458}
@@ -9626,7 +9626,7 @@ MonoBehaviour:
   starShader: {fileID: 4800000, guid: 52642aab2b7a9f94787ac817844a8a67, type: 3}
   numCoordinates: 15
   radius: 0.5
-  starRadius: 0.001
+  starRadius: 0.0025
   fadeInDuration: 0
   fadeOutDuration: 2
 --- !u!114 &858823477
@@ -15487,6 +15487,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: UnitEye
       objectReference: {fileID: 0}
+    - target: {fileID: 212319987667855090, guid: 24a5d1cccb5291249a020c0f69815cf6, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7170499054878513874, guid: 24a5d1cccb5291249a020c0f69815cf6, type: 3}
       propertyPath: _requestedFps
       value: 30
@@ -16354,6 +16358,7 @@ GameObject:
   - component: {fileID: 1708510701}
   - component: {fileID: 1708510700}
   - component: {fileID: 1708510702}
+  - component: {fileID: 1708510704}
   m_Layer: 0
   m_Name: OverlayManager
   m_TagString: Untagged
@@ -16377,6 +16382,23 @@ MonoBehaviour:
   canvasRectTransform: {fileID: 858849877778733347}
   panelRectTransform: {fileID: 8434332443454203675}
   forceFullScreenOverlay: 1
+--- !u!114 &1708510704
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1708510699}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41477a219aaa06b48b2e06ada1475918, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  targetGameObject: {fileID: 9194067820635230085}
+  enableToggle: {fileID: 6966729982819548936}
+  gatesSettingsPanel: 1
+  settingWheel: {fileID: 0}
+  macCapture: {fileID: 0}
 --- !u!4 &1708510701
 Transform:
   m_ObjectHideFlags: 0
@@ -20566,8 +20588,8 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 1
         m_CallState: 2
-      - m_Target: {fileID: 411368456}
-        m_TargetAssemblyTypeName: Kirurobo.UniWindowController, Unity.UniWindowController
+      - m_Target: {fileID: 1708510700}
+        m_TargetAssemblyTypeName: TransparentWindow, Assembly-CSharp
         m_MethodName: enableFeedbackState
         m_Mode: 1
         m_Arguments:
@@ -20800,7 +20822,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 2765961649422476285}
         m_TargetAssemblyTypeName: ToggleScript, Assembly-CSharp
-        m_MethodName: EnableAllMonoBehaviors
+        m_MethodName: EnableAllMonoBehaviours
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

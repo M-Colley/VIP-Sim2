@@ -34,13 +34,13 @@ namespace VisSim
         public float getkernalSigma() { return kernalSigma; } // make kernalSigma readonly
 
         // internal
-        [Range(0, 2)]
-        private int downsample = 0;
+        private bool halfResolution;
+        // Pixels. From here on the blurred image holds no detail that half resolution would lose.
+        private const float HALF_RESOLUTION_SIGMA = 6f;
         [Range(0.0f, 10.0f)]
         private float blurSize = 1.0f;
         private const float MAX_KERNAL_SIGMA = 20f;
         private int kernelSize;
-        private float widthMod = 1.0f;
         private float[] floatArray;
 
         private float _old_kernalSigma = 3.0f;
@@ -62,8 +62,6 @@ namespace VisSim
         private void computeBlurKernel()
         {
             // init
-            widthMod = 1.0f / (1.0f * (1 << downsample));
-            
             // compute kernalSigma from the screen's physical size and the viewing distance
             float pixel_per_dg = ViewingGeometry.PixelsPerDegree;
 
@@ -90,8 +88,14 @@ namespace VisSim
 
             // set Gaussian kernel. Odd, so it is centred: an even width put the image half a
             // pixel off at every blur level where 4 sigma + 1 rounded to an even number.
-            kernelSize = 2 * (int)Mathf.Round(2.0f * kernalSigma) + 1;
-            float[] gaussianKernel = GaussianKernel(kernalSigma, kernelSize, true);
+            //
+            // A strong blur runs at half resolution: at the cap that is 41 taps on a quarter of
+            // the pixels where it was 81 on all of them, twice. Averaging 2x2 pixels is itself a
+            // blur with a variance of a quarter pixel, so the kernel supplies the rest.
+            halfResolution = kernalSigma >= HALF_RESOLUTION_SIGMA;
+            float kernelSigma = halfResolution ? 0.5f * Mathf.Sqrt(kernalSigma * kernalSigma - 0.25f) : kernalSigma;
+            kernelSize = 2 * (int)Mathf.Round(2.0f * kernelSigma) + 1;
+            float[] gaussianKernel = GaussianKernel(kernelSigma, kernelSize, true);
             floatArray = new float[100];
             for (int i = 0; i < kernelSize; i++)
             {
@@ -157,29 +161,42 @@ namespace VisSim
             }
 
             // set shader params
-            Material.SetVector("_Parameter", new Vector4(blurSize * widthMod, -blurSize * widthMod, 0.0f, 0.0f));
+            Material.SetVector("_Parameter", new Vector4(blurSize, -blurSize, 0.0f, 0.0f));
             Material.SetFloatArray("_myCurve", floatArray);
             Material.SetInt("_kernelSize", kernelSize);
 
 
-            // downsample
             source.filterMode = FilterMode.Bilinear;
-            int rtW = source.width >> downsample;
-            int rtH = source.height >> downsample;
+            if (halfResolution)
+            {
+                int w = Mathf.Max(1, source.width / 2), h = Mathf.Max(1, source.height / 2);
+                RenderTexture a = RenderTexture.GetTemporary(w, h, 0, source.format);
+                RenderTexture b = RenderTexture.GetTemporary(w, h, 0, source.format);
+                a.filterMode = b.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(source, a);
+                Graphics.Blit(a, b, Material, 0);
+                Graphics.Blit(b, a, Material, 1);
+                Material.SetTexture("_Sharp", source); // for its alpha
+                Graphics.Blit(a, destination, Material, 2);
+                RenderTexture.ReleaseTemporary(a);
+                RenderTexture.ReleaseTemporary(b);
+                return;
+            }
+
             // One vertical pass, then one horizontal pass straight into the destination. The
             // "downsample" copy used to be made with pass 0, which is the vertical blur, and
             // pass 0 then ran again: the vertical sigma was sqrt(2) times the horizontal one,
             // so the simulated acuity was wrong vertically, at the cost of two extra blits.
-            RenderTexture rt = RenderTexture.GetTemporary(rtW, rtH, 0, source.format);
+            RenderTexture rt = RenderTexture.GetTemporary(source.width, source.height, 0, source.format);
             rt.filterMode = FilterMode.Bilinear;
             Graphics.Blit(source, rt, Material, 0);
-            Graphics.Blit(rt, destination, Material, 1);
+            Graphics.Blit(rt, destination, Material, 3);
             RenderTexture.ReleaseTemporary(rt);
         }
 
 		protected override string GetShaderName()
 		{
-			return "Hidden/VisSim/myBlur";
+			return "Hidden/myBlur";
 		}
     }
 }

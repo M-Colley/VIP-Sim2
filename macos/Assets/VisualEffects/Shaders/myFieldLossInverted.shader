@@ -32,6 +32,7 @@
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "./OVShelperFuncs.cginc"
 
             sampler2D _MainTex;
             half4 _MainTex_ST;
@@ -110,7 +111,8 @@
                 float lodBias = saturate(w) * _MaxLODlevel - 1;
                 lodBias = max(0.0, lodBias); // Clamp to prevent negative LOD
                 float4 bias_uv = float4(i.uv[0], 0.0, lodBias);
-                return saturate(tex2Dlod(_MainTex, bias_uv)); // Clamp final color to [0,1]
+                half4 pixel = tex2Dlod(_MainTex, float4(i.uv[0], 0.0, 0.0));
+                return saturate(filteredAt(pixel, tex2Dlod(_MainTex, bias_uv))); // Clamp final color to [0,1]
 
             }
 

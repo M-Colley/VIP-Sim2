@@ -40,12 +40,19 @@ Shader "Hidden/VisSim/myBrightnessContrastGamma"
 					// faded the whole simulation out of existence rather than darkening
 					// it, and gamma quietly did the same. _Coeffs is the contrast pivot
 					// and is documented as RGB, which is the other half of the tell.
-					half3 rgb = color.rgb * _BCG.x;
+					//
+					// The maths runs on the colour itself, and the result is weighted by alpha
+					// again. DWM adds the overlay's RGB to the desktop whatever its alpha is, so
+					// a transparent pixel has to stay black: lowering the contrast moves black
+					// towards the pivot, and it laid a grey veil over the whole desktop around
+					// the simulated window.
+					half a = saturate(color.a);
+					half3 rgb = color.rgb / max(a, 1e-3) * _BCG.x;
 					rgb = (rgb - _Coeffs) * _BCG.y + _Coeffs;
 					rgb = clamp(rgb, 0.0, 1.0);
 					rgb = pow(rgb, _BCG.z);
 
-					return half4(rgb, color.a);
+					return half4(rgb * a, color.a);
 				}
 
 			ENDCG

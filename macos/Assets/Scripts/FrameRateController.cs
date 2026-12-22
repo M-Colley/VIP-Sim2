@@ -42,9 +42,31 @@ public class FrameRateController : MonoBehaviour
              "Leave this on unless you have re-tuned the smoothing.")]
     [SerializeField] private bool deferToUnitEye = true;
 
+    private static FrameRateController _instance;
+    private static int _webcamRate;
+
     private void Awake()
     {
+        _instance = this;
         Apply();
+    }
+
+    /// <summary>
+    /// UnitEye sets its own rate when its rig starts, once. Going back to the mouse restores
+    /// the rate set here, and returning to the webcam restores UnitEye's: the application
+    /// stayed at 30 fps for the rest of the session after eye tracking had been used.
+    /// </summary>
+    public static void OnWebcamGaze(bool active)
+    {
+        if (_instance == null || !_instance.deferToUnitEye) return;
+        if (active)
+        {
+            if (_webcamRate > 0) Application.targetFrameRate = _webcamRate;
+            Current = Application.targetFrameRate;
+            return;
+        }
+        if (Application.targetFrameRate != _instance.targetFrameRate) _webcamRate = Application.targetFrameRate;
+        _instance.Apply();
     }
 
     private void Start()
